@@ -320,7 +320,7 @@
       display: grid;
       grid-template-columns: 1.1fr 1fr;
       gap: 6px;
-      align-items: center;
+      align-items: stretch;
     }
 
     .preview-pill-text {
@@ -458,16 +458,28 @@
             <span class="preview-pill preview-pill-text">Prompt → Tokens → Output</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              “What color is the sky?” becomes colorful token blocks,
-              probability bars, and a word‑by‑word answer you can watch appear.
+            <div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
+                <span style="display:inline-block;padding:3px 6px;border-radius:6px;font-family:'DM Mono',monospace;font-size:9px;background:rgba(245,158,11,0.18);color:#fbbf24;">What</span>
+                <span style="display:inline-block;padding:3px 6px;border-radius:6px;font-family:'DM Mono',monospace;font-size:9px;background:rgba(16,185,129,0.18);color:#34d399;">color</span>
+                <span style="display:inline-block;padding:3px 6px;border-radius:6px;font-family:'DM Mono',monospace;font-size:9px;background:rgba(129,140,248,0.18);color:#818cf8;">is</span>
+                <span style="display:inline-block;padding:3px 6px;border-radius:6px;font-family:'DM Mono',monospace;font-size:9px;background:rgba(248,113,113,0.18);color:#f97373;">the sky?</span>
+              </div>
+              <div style="display:flex;align-items:flex-end;gap:4px;height:32px;">
+                <div style="flex:1;height:22px;border-radius:4px;background:linear-gradient(180deg,#fbbf24,#f59e0b);box-shadow:0 0 8px rgba(251,191,36,0.6);"></div>
+                <div style="flex:1;height:14px;border-radius:4px;background:rgba(148,163,184,0.3);"></div>
+                <div style="flex:1;height:9px;border-radius:4px;background:rgba(148,163,184,0.2);"></div>
+                <div style="flex:1;height:6px;border-radius:4px;background:rgba(148,163,184,0.15);"></div>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                Typing response…
-              </span>
-            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>sky appears blue because...</span>
+              </div>
+              <div style="align-self:flex-end;width:70%;height:3px;border-radius:999px;background:rgba(148,163,184,0.35);overflow:hidden;">
+                <div style="width:68%;height:100%;background:linear-gradient(90deg,#4f8ef7,#a78bfa);"></div>
+              </div>
           </div>
         </div>
         <div class="week-footer">
@@ -508,16 +520,29 @@
             <span class="preview-pill preview-pill-text">Browser → Server → DB</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              Glowing packets race across a track as each HTTP method runs:
-              request out, database work, and a notification bubble when the
-              response lands back in the browser.
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div style="width:34px;height:26px;border-radius:8px;border:1px solid rgba(148,163,184,0.4);background:radial-gradient(circle at top,#1e293b,#020617);display:flex;align-items:center;justify-content:center;font-size:13px;">🧭</div>
+                <div style="flex:1;height:2px;margin:0 6px;border-radius:999px;background:rgba(148,163,184,0.3);position:relative;overflow:hidden;">
+                  <div style="position:absolute;width:10px;height:10px;border-radius:50%;background:#4f8ef7;box-shadow:0 0 10px rgba(79,142,247,0.9);top:50%;left:10%;transform:translate(-50%,-50%);"></div>
+                </div>
+                <div style="width:34px;height:26px;border-radius:8px;border:1px solid rgba(148,163,184,0.4);background:radial-gradient(circle at top,#0f172a,#020617);display:flex;align-items:center;justify-content:center;font-size:13px;">⚙️</div>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                <span>GET /users</span>
+                <span>200 OK</span>
+              </div>
             </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                Status: interactive
-              </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>Client · Server · DB</span>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <span style="width:14px;height:6px;border-radius:999px;background:var(--mint);"></span>
+                <span style="width:14px;height:6px;border-radius:999px;background:var(--blue);"></span>
+                <span style="width:14px;height:6px;border-radius:999px;background:var(--amber);"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -561,15 +586,36 @@
             <span class="preview-pill preview-pill-text">Rows lighting up</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              Watch specific rows dim, glow, insert, update, or delete as you
-              advance through each phase — like watching SQL come to life.
+            <div>
+              <div style="border-radius:8px;border:1px solid rgba(148,163,184,0.35);overflow:hidden;">
+                <div style="display:grid;grid-template-columns:32px 1fr 1fr;background:rgba(15,23,42,0.9);border-bottom:1px solid rgba(148,163,184,0.25);">
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:8px;color:#4f8ef7;letter-spacing:0.12em;text-transform:uppercase;">id</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:8px;color:#4f8ef7;letter-spacing:0.12em;text-transform:uppercase;">name</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:8px;color:#4f8ef7;letter-spacing:0.12em;text-transform:uppercase;">email</div>
+                </div>
+                <div style="display:grid;grid-template-columns:32px 1fr 1fr;">
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-mid);">1</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-mid);">Ali</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-mid);">ali@email</div>
+                </div>
+                <div style="display:grid;grid-template-columns:32px 1fr 1fr;background:rgba(54,217,160,0.12);box-shadow:0 0 0 1px rgba(54,217,160,0.4);">
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:#22c55e;">7</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:#22c55e;">Sara</div>
+                  <div style="padding:4px 6px;font-family:'DM Mono',monospace;font-size:9px;color:#22c55e;">sara@email</div>
+                </div>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                DB status: interactive
-              </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>Rows changing live</span>
+              </div>
+              <div style="display:flex;gap:3px;">
+                <span style="width:10px;height:10px;border-radius:50%;background:#4f8ef7;"></span>
+                <span style="width:10px;height:10px;border-radius:50%;background:#36d9a0;"></span>
+                <span style="width:10px;height:10px;border-radius:50%;background:#f5a623;"></span>
+                <span style="width:10px;height:10px;border-radius:50%;background:#f75c5c;"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -611,15 +657,39 @@
             <span class="preview-pill preview-pill-text">Browser · Server · Google</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              Actor cards glow as tokens travel between the browser, your
-              backend, the database, and Google’s OAuth screens.
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;gap:6px;">
+                <div style="flex:1;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:radial-gradient(circle at top,#020617,#020617);padding:6px 6px 7px;">
+                  <div style="font-size:12px;margin-bottom:4px;">🖥️</div>
+                  <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-dim);">Browser</div>
+                </div>
+                <div style="flex:1;border-radius:10px;border:1px solid rgba(167,139,250,0.6);background:radial-gradient(circle at top,#1d1234,#020617);padding:6px 6px 7px;box-shadow:0 0 14px rgba(167,139,250,0.4);">
+                  <div style="font-size:12px;margin-bottom:4px;">⚙️</div>
+                  <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-dim);">Server</div>
+                </div>
+                <div style="flex:1;border-radius:10px;border:1px solid rgba(66,133,244,0.7);background:radial-gradient(circle at top,#0b1733,#020617);padding:6px 6px 7px;">
+                  <div style="font-size:12px;margin-bottom:4px;">G</div>
+                  <div style="font-family:'DM Mono',monospace;font-size:8px;color:var(--text-dim);">Google</div>
+                </div>
+              </div>
+              <div style="width:100%;height:2px;border-radius:999px;background:rgba(148,163,184,0.35);position:relative;overflow:hidden;">
+                <div style="position:absolute;width:9px;height:9px;border-radius:50%;background:#a78bfa;box-shadow:0 0 10px rgba(167,139,250,0.9);top:50%;left:15%;transform:translate(-50%,-50%);"></div>
+                <div style="position:absolute;width:9px;height:9px;border-radius:50%;background:#36d9a0;box-shadow:0 0 10px rgba(54,217,160,0.9);top:50%;left:72%;transform:translate(-50%,-50%);"></div>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                Token: valid
-              </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>JWT · OAuth dance</span>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <span style="padding:2px 6px;border-radius:999px;font-family:'DM Mono',monospace;font-size:8px;background:rgba(54,217,160,0.12);color:#36d9a0;border:1px solid rgba(54,217,160,0.4);">
+                  JWT
+                </span>
+                <span style="padding:2px 6px;border-radius:999px;font-family:'DM Mono',monospace;font-size:8px;background:rgba(66,133,244,0.12);color:#4285f4;border:1px solid rgba(66,133,244,0.5);">
+                  OAuth
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -662,15 +732,41 @@
             <span class="preview-pill preview-pill-text">Sandbox‑safe flows</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              Animated cards, banks, and receipts show exactly what happens
-              when a charge succeeds, fails, or triggers a webhook.
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <div style="width:40px;height:28px;border-radius:6px;border:1px solid rgba(148,163,184,0.4);background:radial-gradient(circle at top,#020617,#020617);display:flex;align-items:center;justify-content:center;font-size:14px;">💳</div>
+                <div style="flex:1;">
+                  <div style="height:6px;border-radius:999px;background:rgba(148,163,184,0.4);margin-bottom:4px;overflow:hidden;">
+                    <div style="width:70%;height:100%;background:linear-gradient(90deg,#4f8ef7,#36d9a0);"></div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                    <span>43.500 KWD</span>
+                    <span>tok_…</span>
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;justify-content:space-between;gap:4px;">
+                <div style="flex:1;height:18px;border-radius:6px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.9);font-family:'DM Mono',monospace;font-size:8px;color:var(--text-dim);display:flex;align-items:center;justify-content:center;">
+                  checkout
+                </div>
+                <div style="flex:1;height:18px;border-radius:6px;border:1px solid rgba(54,217,160,0.55);background:rgba(22,163,74,0.12);font-family:'DM Mono',monospace;font-size:8px;color:#4ade80;display:flex;align-items:center;justify-content:center;">
+                  webhook
+                </div>
+                <div style="flex:1;height:18px;border-radius:6px;border:1px solid rgba(245,158,11,0.65);background:rgba(245,158,11,0.08);font-family:'DM Mono',monospace;font-size:8px;color:#fbbf24;display:flex;align-items:center;justify-content:center;">
+                  sandbox
+                </div>
+              </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                Status: sandbox ready
-              </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>Charge · Webhook · Receipt</span>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--blue);"></span>
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--mint);"></span>
+                <span style="width:6px;height:6px;border-radius:50%;background:var(--red);"></span>
+              </div>
             </div>
           </div>
         </div>
@@ -708,15 +804,21 @@
             <span class="preview-pill preview-pill-text">Future topic</span>
           </div>
           <div class="preview-mini-stage">
-            <div class="preview-caption">
-              Use this space to explore another system in the same visual,
-              step‑by‑step style.
+            <div>
+              <div style="display:flex;gap:4px;margin-bottom:6px;">
+                <div style="flex:1;height:18px;border-radius:6px;border:1px dashed rgba(148,163,184,0.4);"></div>
+                <div style="flex:1;height:18px;border-radius:6px;border:1px dashed rgba(148,163,184,0.3);"></div>
+              </div>
+              <div style="height:4px;border-radius:999px;background:rgba(148,163,184,0.25);"></div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
-              <span class="preview-pulse-dot"></span>
-              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
-                Idea: TBD
-              </span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>Design your next flow</span>
+              </div>
+              <div style="padding:2px 6px;border-radius:999px;border:1px dashed rgba(148,163,184,0.5);font-family:'DM Mono',monospace;font-size:8px;color:var(--text-dim);">
+                placeholder
+              </div>
             </div>
           </div>
         </div>
