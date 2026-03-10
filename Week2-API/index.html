@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+  🔄</text></svg>">
+<title>How APIs Work — Week 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06070f;
+    --surface: #0e1020;
+    --surface2: #161829;
+    --border: #1e2240;
+    --blue: #4f8ef7;
+    --blue-glow: rgba(79,142,247,0.25);
+    --amber: #f5a623;
+    --amber-glow: rgba(245,166,35,0.25);
+    --mint: #36d9a0;
+    --mint-glow: rgba(54,217,160,0.2);
+    --red: #f75c5c;
+    --red-glow: rgba(247,92,92,0.2);
+    --purple: #a78bfa;
+    --text: #e8eaf6;
+    --text-dim: #6b7280;
+    --text-mid: #9ca3af;
+    --method-get: #36d9a0;
+    --method-post: #4f8ef7;
+    --method-put: #f5a623;
+    --method-delete: #f75c5c;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 24px 40px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .week-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-mid);
+    padding: 4px 10px;
+    border-radius: 100px;
+    letter-spacing: 0.08em;
+  }
+
+  header h1 {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  header h1 span { color: var(--blue); }
+
+  .status-pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 100px;
+    color: var(--text-mid);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--mint);
+    box-shadow: 0 0 6px var(--mint);
+    animation: pulse-dot 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  /* ── Method Selector ── */
+  .method-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 20px 40px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .method-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    margin-right: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .method-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 18px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    background: var(--surface2);
+    color: var(--text-dim);
+  }
+
+  .method-btn:hover { color: var(--text); }
+
+  .method-btn.active-get  { background: rgba(54,217,160,0.12); border-color: var(--mint);   color: var(--mint);   }
+  .method-btn.active-post { background: rgba(79,142,247,0.12); border-color: var(--blue);   color: var(--blue);   }
+  .method-btn.active-put  { background: rgba(245,166,35,0.12); border-color: var(--amber);  color: var(--amber);  }
+  .method-btn.active-del  { background: rgba(247,92,92,0.12);  border-color: var(--red);    color: var(--red);    }
+
+  /* ── Main Layout ── */
+  main {
+    display: grid;
+    grid-template-rows: auto auto;
+    gap: 0;
+  }
+
+  /* ── Animation Stage ── */
+  .stage {
+    position: relative;
+    padding: 40px 40px 24px;
+    min-height: 340px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .stage-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 0;
+    width: 100%;
+    max-width: 960px;
+    align-items: center;
+  }
+
+  /* ── Actors ── */
+  .actor {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .actor-icon {
+    width: 80px; height: 80px;
+    border-radius: 20px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: all 0.4s;
+  }
+
+  .actor-icon svg { width: 36px; height: 36px; }
+
+  .actor-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-mid);
+    text-align: center;
+  }
+
+  .actor-sublabel {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-align: center;
+    margin-top: -6px;
+  }
+
+  /* Actor glow states */
+  .actor-icon.glow-blue  { border-color: var(--blue);  box-shadow: 0 0 24px var(--blue-glow),  0 0 48px var(--blue-glow);  }
+  .actor-icon.glow-amber { border-color: var(--amber); box-shadow: 0 0 24px var(--amber-glow), 0 0 48px var(--amber-glow); }
+  .actor-icon.glow-mint  { border-color: var(--mint);  box-shadow: 0 0 24px var(--mint-glow),  0 0 48px var(--mint-glow);  }
+  .actor-icon.glow-red   { border-color: var(--red);   box-shadow: 0 0 24px var(--red-glow),   0 0 48px var(--red-glow);   }
+  .actor-icon.glow-purple { border-color: var(--purple);box-shadow: 0 0 24px rgba(167,139,250,0.25), 0 0 48px rgba(167,139,250,0.2); }
+  .actor-icon.glow-orange  { border-color: #f97316; box-shadow: 0 0 24px rgba(249,115,22,0.28), 0 0 48px rgba(249,115,22,0.18); }
+  .actor-icon.glow-fuchsia { border-color: #e879f9; box-shadow: 0 0 24px rgba(232,121,249,0.28), 0 0 48px rgba(232,121,249,0.18); }
+
+  .server-db-connector.active-orange  { background: #f97316; }
+  .server-db-connector.active-fuchsia { background: #e879f9; }
+
+  /* ── AI Toggle ── */
+  .ai-toggle-sep {
+    width: 1px; height: 24px;
+    background: var(--border);
+    margin: 0 4px;
+    flex-shrink: 0;
+  }
+
+  .ai-toggle-btn {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 14px 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.25s;
+    background: var(--surface2);
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+  }
+
+  .ai-toggle-btn:hover { color: var(--text); border-color: rgba(249,115,22,0.4); }
+
+  .ai-toggle-btn.active {
+    background: rgba(249,115,22,0.1);
+    border-color: #f97316;
+    color: #f97316;
+  }
+
+  .toggle-switch {
+    width: 28px; height: 16px;
+    border-radius: 8px;
+    background: var(--border);
+    position: relative;
+    transition: background 0.25s;
+    flex-shrink: 0;
+  }
+
+  .ai-toggle-btn.active .toggle-switch { background: rgba(249,115,22,0.35); }
+
+  .toggle-knob {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    position: absolute;
+    top: 3px; left: 3px;
+    transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .ai-toggle-btn.active .toggle-knob {
+    left: 15px;
+    background: #f97316;
+    box-shadow: 0 0 6px rgba(249,115,22,0.6);
+  }
+
+  /* ── Connection Track ── */
+  .track-area {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 80px;
+    gap: 8px;
+  }
+
+  .track-line {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background: var(--border);
+    transform: translateY(-50%);
+  }
+
+  /* Request packet */
+  .packet {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: background 0.3s;
+  }
+
+  .packet-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .packet.req {
+    left: 0;
+    background: rgba(79,142,247,0.15);
+    border: 1px solid var(--blue);
+    color: var(--blue);
+  }
+  .packet.req .packet-dot { background: var(--blue); }
+
+  .packet.res {
+    right: 0;
+    background: rgba(54,217,160,0.12);
+    border: 1px solid var(--mint);
+    color: var(--mint);
+  }
+  .packet.res .packet-dot { background: var(--mint); }
+
+  /* Animations for packets */
+  @keyframes travel-right {
+    0%   { left: 0%;   opacity: 0; }
+    5%   { opacity: 1; }
+    95%  { opacity: 1; }
+    100% { left: calc(100% - 80px); opacity: 0; }
+  }
+
+  @keyframes travel-left {
+    0%   { right: 0%;  opacity: 0; }
+    5%   { opacity: 1; }
+    95%  { opacity: 1; }
+    100% { right: calc(100% - 80px); opacity: 0; }
+  }
+
+  .packet.traveling-right {
+    animation: travel-right 1.8s ease-in-out forwards;
+  }
+
+  .packet.traveling-left {
+    animation: travel-left 1.8s ease-in-out forwards;
+  }
+
+  /* DB actor, smaller */
+  .actor.db .actor-icon {
+    width: 64px; height: 64px;
+    border-radius: 14px;
+  }
+  .actor.db .actor-icon svg { width: 28px; height: 28px; }
+
+  .server-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    position: relative;
+  }
+
+  .server-db-connector {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    transition: background 0.4s;
+  }
+
+  .server-db-connector.active { background: var(--purple); }
+
+  /* ── Phase strip ── */
+  .phase-strip {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 28px;
+    width: 100%;
+    max-width: 960px;
+  }
+
+  .phase-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: all 0.4s;
+    cursor: pointer;
+  }
+
+  .phase-dot.active { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
+  .phase-dot.done   { background: var(--mint); }
+
+  /* ── Explanation Panel ── */
+  .explanation {
+    padding: 0 40px 28px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .explain-card {
+    max-width: 960px;
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 28px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 20px;
+    align-items: start;
+    min-height: 112px;
+    transition: border-color 0.4s;
+  }
+
+  .explain-step {
+    font-family: 'DM Mono', monospace;
+    font-size: 28px;
+    font-weight: 500;
+    color: var(--border);
+    line-height: 1;
+    min-width: 48px;
+    transition: color 0.4s;
+  }
+
+  .explain-step.colored { color: var(--blue); }
+
+  .explain-body h3 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+    transition: color 0.3s;
+  }
+
+  .explain-body p {
+    font-size: 13.5px;
+    color: var(--text-mid);
+    line-height: 1.65;
+  }
+
+  .explain-code {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    min-width: 200px;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  .explain-code .key   { color: var(--purple); }
+  .explain-code .val   { color: var(--amber); }
+  .explain-code .str   { color: var(--mint); }
+  .explain-code .muted { color: var(--text-dim); }
+  .explain-code .blue  { color: var(--blue); }
+  .explain-code .red   { color: var(--red); }
+
+  /* ── Controls ── */
+  .controls {
+    padding: 0 40px 32px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .controls-inner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px 16px;
+  }
+
+  .ctrl-btn {
+    width: 44px; height: 44px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-mid);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    font-size: 14px;
+  }
+
+  .ctrl-btn:hover { color: var(--text); border-color: var(--blue); background: rgba(79,142,247,0.08); }
+
+  .ctrl-btn.primary {
+    width: 52px; height: 52px;
+    border-radius: 12px;
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+    font-size: 16px;
+  }
+  .ctrl-btn.primary:hover { background: #6aa0ff; }
+
+  .ctrl-sep {
+    width: 1px; height: 28px;
+    background: var(--border);
+    margin: 0 4px;
+  }
+
+  .ctrl-speed {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+  }
+
+  .speed-opt {
+    padding: 4px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .speed-opt:hover { color: var(--text); }
+  .speed-opt.active { background: var(--surface2); color: var(--blue); border: 1px solid var(--border); }
+
+  /* ── Status Bar ── */
+  .status-bar {
+    padding: 0 40px 20px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .status-track {
+    max-width: 960px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    overflow: hidden;
+    height: 6px;
+  }
+
+  .status-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--mint));
+    border-radius: 100px;
+    transition: width 0.6s ease;
+    width: 0%;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    padding: 0 40px 40px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .legend-inner {
+    max-width: 960px;
+    width: 100%;
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+  }
+
+  /* ── Response Status ── */
+  .response-badge {
+    position: absolute;
+    top: -14px;
+    right: -14px;
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity 0.4s;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+  }
+
+  .response-badge.show-200 {
+    opacity: 1;
+    background: rgba(54,217,160,0.2);
+    border: 1px solid var(--mint);
+    color: var(--mint);
+    width: 36px; height: 22px;
+    border-radius: 6px;
+  }
+
+  /* Activity log */
+  .activity-row {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-top: 8px;
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .activity-tag {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
+  /* Notification bubble on browser */
+  .notif-bubble {
+    position: absolute;
+    top: -10px; right: -10px;
+    min-width: 22px; height: 22px;
+    border-radius: 11px;
+    background: var(--mint);
+    color: #06070f;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  .notif-bubble.show {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Server activity dot */
+  .server-activity {
+    position: absolute;
+    bottom: 8px; right: 8px;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: all 0.3s;
+  }
+
+  .server-activity.processing {
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+    animation: blink 0.4s ease-in-out infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Scan lines on server when active */
+  @keyframes scan {
+    0%   { top: 10px;  opacity: 0.6; }
+    100% { top: 70px;  opacity: 0; }
+  }
+
+  .scan-line {
+    position: absolute;
+    left: 4px; right: 4px;
+    height: 1px;
+    background: var(--blue);
+    opacity: 0;
+    border-radius: 1px;
+  }
+
+  .scan-line.active {
+    animation: scan 0.8s ease-in-out infinite;
+  }
+
+  /* Ripple on actor */
+  @keyframes ripple {
+    0%   { transform: scale(1);   opacity: 0.5; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+
+  .ripple-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    border: 1.5px solid currentColor;
+    animation: ripple 1s ease-out forwards;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 700px) {
+    header, .method-bar, .explanation, .controls, .status-bar, .legend { padding-left: 16px; padding-right: 16px; }
+    .stage { padding: 24px 16px 16px; }
+    header { flex-direction: column; gap: 10px; align-items: flex-start; }
+    .explain-card { grid-template-columns: 1fr; }
+    .explain-code { display: none; }
+    .explain-step { font-size: 20px; }
+    .ctrl-speed { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-area">
+    <span class="week-badge">WEEK 2</span>
+    <h1>How <span>APIs</span> Work</h1>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    Interactive Demo
+  </div>
+</header>
+
+<!-- METHOD SELECTOR -->
+<div class="method-bar">
+  <span class="method-label">Try a method →</span>
+  <button class="method-btn active-get" id="btn-get"  onclick="selectMethod('GET')">GET</button>
+  <button class="method-btn"            id="btn-post" onclick="selectMethod('POST')">POST</button>
+  <button class="method-btn"            id="btn-put"  onclick="selectMethod('PUT')">PUT</button>
+  <button class="method-btn"            id="btn-del"  onclick="selectMethod('DELETE')">DELETE</button>
+  <div class="ai-toggle-sep"></div>
+  <button class="ai-toggle-btn" id="btn-ai" onclick="toggleAIMode()">
+    <div class="toggle-switch"><div class="toggle-knob"></div></div>
+    AI Connectivity
+  </button>
+</div>
+
+<main>
+
+  <!-- STAGE -->
+  <div class="stage">
+    <div class="stage-grid">
+
+      <!-- BROWSER -->
+      <div class="actor" id="actor-browser">
+        <div class="actor-icon" id="icon-browser">
+          <div class="notif-bubble" id="notif-bubble">✓ Data</div>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="2" y="3" width="20" height="14" rx="2"/>
+            <path d="M2 7h20M8 21h8M12 17v4"/>
+            <circle cx="5" cy="5" r="0.5" fill="currentColor"/>
+            <circle cx="7.5" cy="5" r="0.5" fill="currentColor"/>
+            <circle cx="10" cy="5" r="0.5" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="actor-label">Your Browser</div>
+        <div class="actor-sublabel">The Client</div>
+      </div>
+
+      <!-- TRACK 1: Browser ↔ Server -->
+      <div class="track-area" id="track-1">
+        <div class="track-line"></div>
+        <div class="packet req" id="packet-req">
+          <div class="packet-dot"></div>
+          <span id="packet-req-label">GET /users</span>
+        </div>
+        <div class="packet res" id="packet-res">
+          <div class="packet-dot"></div>
+          <span>200 OK</span>
+        </div>
+      </div>
+
+      <!-- SERVER + DB -->
+      <div style="display:flex; flex-direction:column; align-items:center; gap:0;">
+        <div class="actor" id="actor-server">
+          <div class="actor-icon" id="icon-server">
+            <div class="server-activity" id="server-dot"></div>
+            <div class="scan-line" id="scan-line"></div>
+            <div class="response-badge" id="response-badge"></div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="3" width="20" height="5" rx="1.5"/>
+              <rect x="2" y="10" width="20" height="5" rx="1.5"/>
+              <rect x="2" y="17" width="20" height="5" rx="1.5"/>
+              <circle cx="19" cy="5.5" r="0.8" fill="currentColor"/>
+              <circle cx="19" cy="12.5" r="0.8" fill="currentColor"/>
+              <circle cx="19" cy="19.5" r="0.8" fill="currentColor"/>
+            </svg>
+          </div>
+          <div class="actor-label">The Server</div>
+          <div class="actor-sublabel">Backend</div>
+        </div>
+        <div class="server-db-connector" id="db-connector"></div>
+        <div class="actor db" id="actor-db">
+          <div class="actor-icon" id="icon-db">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <ellipse cx="12" cy="5" rx="9" ry="3"/>
+              <path d="M3 5v5c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
+              <path d="M3 10v5c0 1.66 4.03 3 9 3s9-1.34 9-3v-5"/>
+            </svg>
+          </div>
+          <div class="actor-label">Database</div>
+          <div class="actor-sublabel">Stores Data</div>
+        </div>
+        <!-- AI MODE: OpenRouter + AI Model (hidden by default) -->
+        <div class="server-db-connector" id="or-connector" style="display:none;"></div>
+        <div class="actor db" id="actor-openrouter" style="display:none;">
+          <div class="actor-icon" id="icon-openrouter">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="2" y="9" width="20" height="7" rx="2"/>
+              <path d="M6 9V7a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2"/>
+              <circle cx="7.5" cy="12.5" r="1" fill="currentColor"/>
+              <circle cx="12" cy="12.5" r="1" fill="currentColor"/>
+              <circle cx="16.5" cy="12.5" r="1" fill="currentColor"/>
+              <path d="M7.5 16v2M12 16v2M16.5 16v2"/>
+            </svg>
+          </div>
+          <div class="actor-label">OpenRouter</div>
+          <div class="actor-sublabel">AI Gateway</div>
+        </div>
+        <div class="server-db-connector" id="ai-connector" style="display:none;"></div>
+        <div class="actor db" id="actor-aimodel" style="display:none;">
+          <div class="actor-icon" id="icon-aimodel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <rect x="7" y="7" width="10" height="10" rx="2"/>
+              <path d="M7 9H4M7 12H4M7 15H4M17 9h3M17 12h3M17 15h3M9 7V4M12 7V4M15 7V4M9 17v3M12 17v3M15 17v3"/>
+            </svg>
+          </div>
+          <div class="actor-label">AI Model</div>
+          <div class="actor-sublabel">e.g. GPT-4o</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Phase dots -->
+    <div class="phase-strip" id="phase-strip"></div>
+  </div>
+
+  <!-- EXPLANATION -->
+  <div class="explanation">
+    <div class="explain-card" id="explain-card">
+      <div class="explain-step" id="explain-step">01</div>
+      <div class="explain-body">
+        <h3 id="explain-title">Ready to begin</h3>
+        <p id="explain-text">Pick an HTTP method above, then hit <strong>Play</strong> to see what happens when a browser talks to a server. Each step will be explained as it happens.</p>
+        <div class="activity-row" id="activity-row" style="opacity:0;"></div>
+      </div>
+      <div class="explain-code" id="explain-code"><span class="muted">// Waiting...</span>
+<span class="muted">// Press Play to start</span>
+<span class="muted">// ↓</span></div>
+    </div>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="status-bar">
+    <div class="status-track">
+      <div class="status-fill" id="progress-fill"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <div class="controls-inner">
+      <button class="ctrl-btn" title="Restart" onclick="restart()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+      <button class="ctrl-btn" title="Step back" onclick="stepBack()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+      </button>
+      <button class="ctrl-btn primary" id="play-btn" onclick="togglePlay()">
+        <svg id="play-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+      </button>
+      <button class="ctrl-btn" title="Step forward" onclick="stepForward()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+      <div class="ctrl-sep"></div>
+      <div class="ctrl-speed">
+        <span>Speed:</span>
+        <span class="speed-opt" id="spd-slow" onclick="setSpeed(1.6)">0.5×</span>
+        <span class="speed-opt active" id="spd-norm" onclick="setSpeed(1)">1×</span>
+        <span class="speed-opt" id="spd-fast" onclick="setSpeed(0.5)">2×</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEGEND -->
+  <div class="legend">
+    <div class="legend-inner">
+      <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Request traveling out</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--mint)"></div>Response coming back</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--amber)"></div>Server is processing</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--purple)"></div>Database operation</div>
+      <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Delete action</div>
+      <div class="legend-item" id="legend-ai" style="display:none;"><div class="legend-dot" style="background:#f97316"></div>AI request chain</div>
+      <div class="legend-item" id="legend-ai2" style="display:none;"><div class="legend-dot" style="background:#e879f9"></div>AI model thinking</div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+let currentMethod = 'GET';
+let currentPhase  = -1;
+let isPlaying     = false;
+let playTimer     = null;
+let speedMulti    = 1;
+let aiModeOn      = false;
+
+// ── Scenarios ──────────────────────────────────────────────────────────────
+const scenarios = {
+  GET: {
+    color: 'var(--mint)',
+    glowClass: 'glow-mint',
+    packetLabel: 'GET /users',
+    phases: [
+      {
+        title: 'You open a webpage',
+        text: 'When you open a website or app, your browser (the client) is ready to ask the server for information. Think of your browser as a person walking into a library — it wants to look something up.',
+        code: `<span class="muted">// Your browser wants data</span>
+<span class="key">browser</span>.<span class="blue">ready</span>()
+<span class="muted">// Waiting for your action...</span>`,
+        anim: 'glow-browser',
+        activityLabel: 'CLIENT READY', activityColor: 'var(--mint)',
+      },
+      {
+        title: 'Browser sends a GET request',
+        text: 'GET means "please give me data." Your browser sends a request to a specific URL — this is the API endpoint. It\'s like telling the library, "I\'d like to look up users, please."',
+        code: `<span class="key">method</span>: <span class="str">"GET"</span>
+<span class="key">url</span>:    <span class="str">"api.app.com/users"</span>
+<span class="key">body</span>:   <span class="muted">none (just asking)</span>`,
+        anim: 'packet-right',
+        activityLabel: 'REQUEST SENT', activityColor: 'var(--blue)',
+      },
+      {
+        title: 'Request arrives at the server',
+        text: 'The server receives your request. It reads the URL and method (GET), then figures out what you\'re asking for. The server is like the librarian who just heard your question.',
+        code: `<span class="muted">// Server received:</span>
+<span class="key">route</span>:   <span class="str">"/users"</span>
+<span class="key">method</span>: <span class="str">"GET"</span>
+<span class="key">action</span>: <span class="blue">readData</span>()`,
+        anim: 'glow-server',
+        activityLabel: 'SERVER RECEIVED', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Server queries the database',
+        text: 'The server asks the database, "Do you have a list of users I can send back?" The database is where all permanent data lives — like the actual shelves of books in the library.',
+        code: `<span class="muted">-- SQL query</span>
+<span class="key">SELECT</span> * <span class="key">FROM</span> users
+<span class="muted">-- Returns all rows</span>`,
+        anim: 'glow-db',
+        activityLabel: 'DATABASE QUERY', activityColor: 'var(--purple)',
+      },
+      {
+        title: 'Server sends back a response',
+        text: 'The server wraps all the user data into a JSON response and sends it back to your browser. A status code of 200 means everything worked perfectly — like the librarian handing you the books you asked for.',
+        code: `<span class="key">status</span>: <span class="str">200</span> <span class="muted">OK</span>
+<span class="key">data</span>: [{
+  <span class="key">id</span>: <span class="val">1</span>,
+  <span class="key">name</span>: <span class="str">"Sarah"</span>
+<span class="muted">}, ...]</span>`,
+        anim: 'packet-left',
+        activityLabel: '200 OK', activityColor: 'var(--mint)',
+      },
+      {
+        title: 'Browser displays the data!',
+        text: 'Your browser receives the response, reads the JSON data, and shows it on screen. The whole trip — request out, response back — happens in milliseconds. That\'s APIs in action!',
+        code: `<span class="muted">// Browser renders data</span>
+<span class="key">users</span>.<span class="blue">forEach</span>(u => {
+  <span class="blue">display</span>(u.<span class="key">name</span>)
+})`,
+        anim: 'glow-browser-success',
+        activityLabel: 'DATA RENDERED', activityColor: 'var(--mint)',
+      },
+    ]
+  },
+
+  POST: {
+    color: 'var(--blue)',
+    glowClass: 'glow-blue',
+    packetLabel: 'POST /users',
+    phases: [
+      {
+        title: 'You fill in a form',
+        text: 'You type your name and email into a sign-up form. Your browser collects this information and prepares to send it to the server. Think of it as writing a letter you\'re about to send.',
+        code: `<span class="muted">// User typed into form</span>
+<span class="key">name</span>:  <span class="str">"Ali Hassan"</span>
+<span class="key">email</span>: <span class="str">"ali@email.com"</span>`,
+        anim: 'glow-browser',
+        activityLabel: 'FORM FILLED', activityColor: 'var(--blue)',
+      },
+      {
+        title: 'Browser sends a POST request',
+        text: 'POST means "here\'s new data — please create it." Unlike GET which just asks, POST includes the new data in the body of the request. The browser sends the form data to the server.',
+        code: `<span class="key">method</span>: <span class="str">"POST"</span>
+<span class="key">url</span>:    <span class="str">"api.app.com/users"</span>
+<span class="key">body</span>: {
+  <span class="key">name</span>:  <span class="str">"Ali Hassan"</span>,
+  <span class="key">email</span>: <span class="str">"ali@email.com"</span>
+}`,
+        anim: 'packet-right',
+        activityLabel: 'REQUEST SENT', activityColor: 'var(--blue)',
+      },
+      {
+        title: 'Server receives the new data',
+        text: 'The server opens the request and reads the data from the body. It checks: is the email valid? Are all required fields there? This checking is called validation.',
+        code: `<span class="muted">// Server validates</span>
+<span class="key">email</span>.<span class="blue">isValid</span>() <span class="str">✓</span>
+<span class="key">name</span>.<span class="blue">notEmpty</span>() <span class="str">✓</span>
+<span class="muted">// All good! Continue.</span>`,
+        anim: 'glow-server',
+        activityLabel: 'VALIDATING', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Server saves to database',
+        text: 'Once validated, the server tells the database to permanently save the new user. The database creates a new row with a unique ID. It\'s like the librarian adding a new card to the catalogue.',
+        code: `<span class="muted">-- SQL insert</span>
+<span class="key">INSERT INTO</span> users
+  (name, email)
+<span class="key">VALUES</span>
+  (<span class="str">'Ali'</span>, <span class="str">'ali@..'</span>)`,
+        anim: 'glow-db',
+        activityLabel: 'RECORD CREATED', activityColor: 'var(--purple)',
+      },
+      {
+        title: 'Server confirms: 201 Created',
+        text: 'A 201 status code means "Created!" — the server tells the browser the new user was successfully added. It often sends back the new record including its unique ID.',
+        code: `<span class="key">status</span>: <span class="str">201</span> <span class="muted">Created</span>
+<span class="key">data</span>: {
+  <span class="key">id</span>:    <span class="val">42</span>,
+  <span class="key">name</span>: <span class="str">"Ali Hassan"</span>
+}`,
+        anim: 'packet-left',
+        activityLabel: '201 CREATED', activityColor: 'var(--mint)',
+      },
+      {
+        title: 'Browser shows the success message',
+        text: 'Your browser gets the 201 response and shows "Welcome, Ali!" on screen. A new account exists in the database permanently. POST creates data that lives on forever.',
+        code: `<span class="muted">// Browser shows welcome</span>
+<span class="blue">showToast</span>(<span class="str">"Welcome, Ali!"</span>)
+<span class="blue">redirect</span>(<span class="str">"/dashboard"</span>)`,
+        anim: 'glow-browser-success',
+        activityLabel: 'USER CREATED', activityColor: 'var(--mint)',
+      },
+    ]
+  },
+
+  PUT: {
+    color: 'var(--amber)',
+    glowClass: 'glow-amber',
+    packetLabel: 'PUT /users/42',
+    phases: [
+      {
+        title: 'You edit existing information',
+        text: 'You click "Edit Profile" and update your name. PUT is used to update data that already exists. It\'s like erasing what you wrote before and rewriting it with the new version.',
+        code: `<span class="muted">// User is editing</span>
+<span class="key">userId</span>:   <span class="val">42</span>
+<span class="key">newName</span>: <span class="str">"Ali M. Hassan"</span>`,
+        anim: 'glow-browser',
+        activityLabel: 'EDIT STARTED', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Browser sends a PUT request',
+        text: 'PUT sends the updated data to a specific record — notice the ID (42) in the URL. This tells the server exactly which record to update. The body contains the new values.',
+        code: `<span class="key">method</span>: <span class="str">"PUT"</span>
+<span class="key">url</span>:    <span class="str">"/users/42"</span>
+<span class="key">body</span>: {
+  <span class="key">name</span>: <span class="str">"Ali M. Hassan"</span>
+}`,
+        anim: 'packet-right',
+        activityLabel: 'UPDATE SENT', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Server finds the record',
+        text: 'The server reads the ID from the URL and first checks: does user 42 actually exist? If they don\'t, it stops and returns a 404 Not Found error. If they do, it continues.',
+        code: `<span class="muted">// Server checks ID</span>
+<span class="key">user</span> = <span class="blue">findById</span>(<span class="val">42</span>)
+<span class="key">if</span> (!user) 
+  <span class="blue">return</span> <span class="red">404</span>
+<span class="muted">// Found! Proceed.</span>`,
+        anim: 'glow-server',
+        activityLabel: 'RECORD FOUND', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Database updates the record',
+        text: 'The server tells the database to update the existing row. The database finds user 42 and overwrites the old name with the new one. The old value is gone — replaced permanently.',
+        code: `<span class="muted">-- SQL update</span>
+<span class="key">UPDATE</span> users
+<span class="key">SET</span> name = <span class="str">'Ali M. Hassan'</span>
+<span class="key">WHERE</span> id = <span class="val">42</span>`,
+        anim: 'glow-db',
+        activityLabel: 'RECORD UPDATED', activityColor: 'var(--purple)',
+      },
+      {
+        title: 'Server confirms: 200 OK',
+        text: 'A 200 OK response means the update worked. The server sends back the updated record so the browser can immediately show the new name without needing to re-fetch.',
+        code: `<span class="key">status</span>: <span class="str">200</span> <span class="muted">OK</span>
+<span class="key">data</span>: {
+  <span class="key">id</span>:   <span class="val">42</span>,
+  <span class="key">name</span>: <span class="str">"Ali M. Hassan"</span>
+}`,
+        anim: 'packet-left',
+        activityLabel: '200 OK', activityColor: 'var(--mint)',
+      },
+      {
+        title: 'Browser reflects the update',
+        text: 'Your browser shows the new name instantly. The database has the updated value permanently stored. PUT = Update existing data. The old version is overwritten — this is why you always double-check before saving!',
+        code: `<span class="muted">// Browser updates UI</span>
+<span class="blue">showToast</span>(<span class="str">"Profile updated!"</span>)
+<span class="blue">render</span>(updatedUser)`,
+        anim: 'glow-browser-success',
+        activityLabel: 'UPDATE DONE', activityColor: 'var(--mint)',
+      },
+    ]
+  },
+
+  DELETE: {
+    color: 'var(--red)',
+    glowClass: 'glow-red',
+    packetLabel: 'DELETE /users/42',
+    phases: [
+      {
+        title: 'You click "Delete Account"',
+        text: 'You hit delete on a record. DELETE is the most destructive HTTP method — it permanently removes data. This is serious! Good apps always ask "Are you sure?" first.',
+        code: `<span class="muted">// Confirm before delete</span>
+<span class="blue">confirm</span>(<span class="str">"Are you sure?"</span>)
+<span class="key">target</span>: userId <span class="val">42</span>`,
+        anim: 'glow-browser',
+        activityLabel: 'DELETE REQUESTED', activityColor: 'var(--red)',
+      },
+      {
+        title: 'Browser sends a DELETE request',
+        text: 'The DELETE request includes the ID of the record to remove in the URL. Notice: there\'s no body — you\'re not sending new data, just telling the server which record to remove.',
+        code: `<span class="key">method</span>: <span class="str">"DELETE"</span>
+<span class="key">url</span>:    <span class="str">"/users/42"</span>
+<span class="key">body</span>:   <span class="muted">none (just an ID)</span>`,
+        anim: 'packet-right',
+        activityLabel: 'REQUEST SENT', activityColor: 'var(--red)',
+      },
+      {
+        title: 'Server checks permissions',
+        text: 'Before deleting anything, a good server checks: is the person making this request allowed to delete user 42? Only that user (or an admin) should be able to. This is called Authorization.',
+        code: `<span class="muted">// Check permission</span>
+<span class="key">if</span> (currentUser.id !== <span class="val">42</span>)
+  <span class="blue">return</span> <span class="red">403</span> <span class="muted">Forbidden</span>
+<span class="muted">// Authorized! Continue.</span>`,
+        anim: 'glow-server',
+        activityLabel: 'AUTH CHECK', activityColor: 'var(--amber)',
+      },
+      {
+        title: 'Database deletes the record',
+        text: 'The server tells the database to delete the row. Gone. Permanently. This is why "cascade delete" matters — if this user had posts or comments, they should also be cleaned up.',
+        code: `<span class="muted">-- SQL delete</span>
+<span class="key">DELETE FROM</span> users
+<span class="key">WHERE</span> id = <span class="val">42</span>
+<span class="muted">-- Row gone forever</span>`,
+        anim: 'glow-db-red',
+        activityLabel: 'RECORD DELETED', activityColor: 'var(--red)',
+      },
+      {
+        title: 'Server confirms: 204 No Content',
+        text: 'A 204 status means "Done — and there\'s nothing to send back." The record is gone, so the server can\'t return it. No body is sent. It\'s like the librarian confirming a book was removed from the catalogue.',
+        code: `<span class="key">status</span>: <span class="str">204</span> <span class="muted">No Content</span>
+<span class="key">body</span>:   <span class="muted">empty</span>
+<span class="muted">// Nothing to return—</span>
+<span class="muted">// record is gone.</span>`,
+        anim: 'packet-left-red',
+        activityLabel: '204 NO CONTENT', activityColor: 'var(--red)',
+      },
+      {
+        title: 'Browser confirms the deletion',
+        text: 'The browser removes the item from the screen. The user is gone from the database forever. DELETE is permanent — which is why many apps use "soft delete" (hiding data instead of truly removing it) as a safety net.',
+        code: `<span class="muted">// Browser removes item</span>
+<span class="blue">removeFromUI</span>(userId)
+<span class="blue">showToast</span>(<span class="str">"Account deleted."</span>)`,
+        anim: 'glow-browser-success',
+        activityLabel: 'DONE', activityColor: 'var(--red)',
+      },
+    ]
+  },
+
+  AI: {
+    color: '#f97316',
+    glowClass: 'glow-orange',
+    packetLabel: 'POST /chat',
+    phases: [
+      {
+        title: 'You type a message',
+        text: 'You type a question into a chat box and press Send. This is called the user prompt — the actual message or question you want the AI to answer. Right now it only exists in your browser\'s memory and hasn\'t gone anywhere yet.',
+        code: `<span class="muted">// User typed a message</span>
+<span class="key">userPrompt</span>: <span class="str">"Explain APIs simply"</span>
+<span class="muted">// This is the user prompt —</span>
+<span class="muted">// what YOU say to the AI</span>`,
+        anim: 'ai-glow-browser',
+        activityLabel: 'USER PROMPT READY', activityColor: '#f97316',
+      },
+      {
+        title: 'Browser sends the message to YOUR server',
+        text: 'Your browser doesn\'t talk to the AI directly — it sends the message to your own server first. This is intentional. The server is the gatekeeper: it validates the request, protects your API keys, and decides what gets sent to the AI.',
+        code: `<span class="key">method</span>: <span class="str">"POST"</span>
+<span class="key">url</span>:    <span class="str">"/api/chat"</span>
+<span class="key">body</span>: {
+  <span class="key">message</span>: <span class="str">"Explain APIs simply"</span>
+}`,
+        anim: 'ai-packet-right',
+        activityLabel: 'REQUEST SENT', activityColor: '#f97316',
+      },
+      {
+        title: 'Server adds a system prompt — and becomes a client',
+        text: 'Here\'s the key insight: your server wraps the user message with a system prompt — hidden instructions that tell the AI how to behave (its role, tone, limits). Then your server makes its OWN request to the AI API. That makes your server a CLIENT too, not just a server.',
+        code: `<span class="muted">// Server builds AI request</span>
+<span class="key">systemPrompt</span>: <span class="str">"You are a helpful teacher.
+  Keep answers under 100 words.
+  Never go off-topic."</span>
+<span class="key">userPrompt</span>: <span class="str">"Explain APIs simply"</span>
+<span class="muted">// Server is now a client!</span>`,
+        anim: 'ai-glow-server',
+        activityLabel: 'PROMPTS COMBINED', activityColor: '#f5a623',
+      },
+      {
+        title: 'Server calls OpenRouter',
+        text: 'Your server sends both prompts to OpenRouter — an AI gateway that connects to many different AI models from one place. You just specify which model you want (like GPT-4o or Claude), and OpenRouter routes the request to the right provider. Think of it as a universal translator between your app and any AI.',
+        code: `<span class="muted">// Server → OpenRouter</span>
+<span class="key">url</span>:   <span class="str">"openrouter.ai/api/chat"</span>
+<span class="key">model</span>: <span class="str">"openai/gpt-4o"</span>
+<span class="key">messages</span>: [
+  {<span class="key">role</span>: <span class="str">"system"</span>, <span class="key">content</span>: <span class="str">"..."</span>},
+  {<span class="key">role</span>: <span class="str">"user"</span>,   <span class="key">content</span>: <span class="str">"..."</span>}
+]`,
+        anim: 'ai-glow-openrouter',
+        activityLabel: 'ROUTED TO OPENROUTER', activityColor: '#f97316',
+      },
+      {
+        title: 'OpenRouter forwards to the AI model',
+        text: 'OpenRouter reads the model name and forwards the full request to the actual AI — in this case OpenAI\'s GPT-4o. The AI reads the system prompt AND the user prompt together as its full context. Then it generates a response token by token. This is where the intelligence actually happens.',
+        code: `<span class="muted">// OpenAI receives both prompts</span>
+<span class="key">system</span>: <span class="str">"You are a helpful teacher..."</span>
+<span class="key">user</span>:   <span class="str">"Explain APIs simply"</span>
+<span class="muted">// AI generates response...</span>
+<span class="key">tokens</span>: <span class="val">~120</span> <span class="muted">tokens generated</span>`,
+        anim: 'ai-glow-model',
+        activityLabel: 'AI THINKING', activityColor: '#e879f9',
+      },
+      {
+        title: 'AI response travels back through the chain',
+        text: 'The AI\'s reply travels back: AI model → OpenRouter → your server. Your server can inspect, filter, or log the response before passing it on. Finally it reaches the browser as a clean 200 OK response.',
+        code: `<span class="muted">// OpenRouter → your server</span>
+<span class="key">status</span>: <span class="str">200</span> <span class="muted">OK</span>
+<span class="key">reply</span>: {
+  <span class="key">content</span>: <span class="str">"An API is like a waiter
+    between your app and data..."</span>
+}`,
+        anim: 'ai-packet-left',
+        activityLabel: 'RESPONSE RETURNING', activityColor: '#e879f9',
+      },
+      {
+        title: 'Browser displays the AI reply',
+        text: 'Your browser receives the AI\'s response and displays it on screen. The whole journey — browser → your server → OpenRouter → AI model → back — happens in under 2 seconds. Your server stayed in control the entire time, keeping API keys safe and enforcing the system prompt rules.',
+        code: `<span class="muted">// Browser renders AI reply</span>
+<span class="blue">showMessage</span>(response.content)
+<span class="muted">// System prompt: hidden ✓</span>
+<span class="muted">// API key: safe on server ✓</span>
+<span class="muted">// User sees only the reply ✓</span>`,
+        anim: 'ai-glow-browser-success',
+        activityLabel: 'AI REPLY DISPLAYED', activityColor: '#e879f9',
+      },
+    ]
+  }
+};
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+
+function clearGlows() {
+  ['icon-browser','icon-server','icon-db','icon-openrouter','icon-aimodel'].forEach(id => {
+    const el = $(id);
+    if (el) el.className = 'actor-icon';
+  });
+  $('server-dot').className = 'server-activity';
+  $('scan-line').className  = 'scan-line';
+  $('db-connector').className = 'server-db-connector';
+  $('or-connector').className  = 'server-db-connector';
+  $('ai-connector').className  = 'server-db-connector';
+  $('notif-bubble').className = 'notif-bubble';
+  $('response-badge').className = 'response-badge';
+  $('response-badge').textContent = '';
+  clearPackets();
+}
+
+function clearPackets() {
+  const req = $('packet-req');
+  const res = $('packet-res');
+  req.className = 'packet req';
+  res.className = 'packet res';
+  req.style.opacity = '0';
+  res.style.opacity = '0';
+}
+
+function addRipple(iconEl, color) {
+  const r = document.createElement('div');
+  r.className = 'ripple-ring';
+  r.style.color = color;
+  iconEl.appendChild(r);
+  setTimeout(() => r.remove(), 1000);
+}
+
+function runAnim(anim) {
+  const s = scenarios[currentMethod];
+  switch(anim) {
+    case 'glow-browser':
+      $('icon-browser').classList.add(s.glowClass);
+      addRipple($('icon-browser'), s.color);
+      break;
+
+    case 'packet-right':
+      $('icon-browser').classList.remove(s.glowClass);
+      $('packet-req-label').textContent = s.packetLabel;
+      const req = $('packet-req');
+      if (currentMethod === 'DELETE') {
+        req.style.background = 'rgba(247,92,92,0.15)';
+        req.style.borderColor = 'var(--red)';
+        req.style.color = 'var(--red)';
+        req.querySelector('.packet-dot').style.background = 'var(--red)';
+      } else if (currentMethod === 'PUT') {
+        req.style.background = 'rgba(245,166,35,0.12)';
+        req.style.borderColor = 'var(--amber)';
+        req.style.color = 'var(--amber)';
+        req.querySelector('.packet-dot').style.background = 'var(--amber)';
+      } else {
+        req.style.background = '';
+        req.style.borderColor = '';
+        req.style.color = '';
+        req.querySelector('.packet-dot').style.background = '';
+      }
+      req.classList.add('traveling-right');
+      setTimeout(() => clearPackets(), 2000 * speedMulti);
+      break;
+
+    case 'glow-server':
+      $('icon-server').classList.add('glow-amber');
+      $('server-dot').classList.add('processing');
+      $('scan-line').classList.add('active');
+      break;
+
+    case 'glow-db':
+      $('icon-server').classList.remove('glow-amber');
+      $('server-dot').classList.remove('processing');
+      $('scan-line').classList.remove('active');
+      $('db-connector').classList.add('active');
+      $('icon-db').classList.add('glow-purple');
+      addRipple($('icon-db'), 'var(--purple)');
+      break;
+
+    case 'glow-db-red':
+      $('icon-server').classList.remove('glow-amber');
+      $('server-dot').classList.remove('processing');
+      $('scan-line').classList.remove('active');
+      $('db-connector').classList.add('active');
+      $('icon-db').classList.add('glow-red');
+      addRipple($('icon-db'), 'var(--red)');
+      break;
+
+    case 'packet-left':
+      $('icon-db').classList.remove('glow-purple');
+      $('icon-db').classList.remove('glow-red');
+      $('db-connector').classList.remove('active');
+      const res = $('packet-res');
+      res.classList.add('traveling-left');
+      const badge = $('response-badge');
+      badge.textContent = currentMethod === 'POST' ? '201' : '200';
+      setTimeout(() => { badge.className = 'response-badge show-200'; }, 400);
+      setTimeout(() => { clearPackets(); }, 2000 * speedMulti);
+      break;
+
+    case 'packet-left-red':
+      $('icon-db').classList.remove('glow-red');
+      $('db-connector').classList.remove('active');
+      const res2 = $('packet-res');
+      res2.style.background = 'rgba(247,92,92,0.12)';
+      res2.style.borderColor = 'var(--red)';
+      res2.style.color = 'var(--red)';
+      res2.querySelector('.packet-dot').style.background = 'var(--red)';
+      const span2 = res2.querySelector('span');
+      if(span2) span2.textContent = '204 No Content';
+      res2.classList.add('traveling-left');
+      setTimeout(() => clearPackets(), 2000 * speedMulti);
+      break;
+
+    case 'glow-browser-success':
+      $('icon-browser').classList.add('glow-mint');
+      addRipple($('icon-browser'), 'var(--mint)');
+      const nb = $('notif-bubble');
+      nb.textContent = currentMethod === 'DELETE' ? '✓' : currentMethod === 'POST' ? '✓ Added' : '✓ Done';
+      nb.classList.add('show');
+      $('response-badge').className = 'response-badge';
+      break;
+
+    // ── AI Mode Animations ──────────────────────────────────────────────────
+    case 'ai-glow-browser':
+      $('icon-browser').classList.add('glow-orange');
+      addRipple($('icon-browser'), '#f97316');
+      break;
+
+    case 'ai-packet-right':
+      $('icon-browser').classList.remove('glow-orange');
+      $('packet-req-label').textContent = 'POST /chat';
+      const reqAI = $('packet-req');
+      reqAI.style.background = 'rgba(249,115,22,0.12)';
+      reqAI.style.borderColor = '#f97316';
+      reqAI.style.color = '#f97316';
+      reqAI.querySelector('.packet-dot').style.background = '#f97316';
+      reqAI.classList.add('traveling-right');
+      setTimeout(() => clearPackets(), 2000 * speedMulti);
+      break;
+
+    case 'ai-glow-server':
+      $('icon-server').classList.add('glow-amber');
+      $('server-dot').classList.add('processing');
+      $('scan-line').classList.add('active');
+      break;
+
+    case 'ai-glow-openrouter':
+      $('icon-server').classList.remove('glow-amber');
+      $('server-dot').classList.remove('processing');
+      $('scan-line').classList.remove('active');
+      $('or-connector').classList.add('active-orange');
+      $('icon-openrouter').classList.add('glow-orange');
+      addRipple($('icon-openrouter'), '#f97316');
+      break;
+
+    case 'ai-glow-model':
+      $('or-connector').classList.remove('active-orange');
+      $('icon-openrouter').classList.remove('glow-orange');
+      $('ai-connector').classList.add('active-fuchsia');
+      $('icon-aimodel').classList.add('glow-fuchsia');
+      addRipple($('icon-aimodel'), '#e879f9');
+      break;
+
+    case 'ai-packet-left':
+      $('ai-connector').classList.remove('active-fuchsia');
+      $('icon-aimodel').classList.remove('glow-fuchsia');
+      $('or-connector').classList.add('active-orange');
+      $('icon-openrouter').classList.add('glow-orange');
+      const resAI = $('packet-res');
+      const resSpanAI = resAI.querySelector('span');
+      if (resSpanAI) resSpanAI.textContent = 'AI Response';
+      resAI.style.background = 'rgba(232,121,249,0.12)';
+      resAI.style.borderColor = '#e879f9';
+      resAI.style.color = '#e879f9';
+      resAI.querySelector('.packet-dot').style.background = '#e879f9';
+      resAI.classList.add('traveling-left');
+      const badgeAI = $('response-badge');
+      badgeAI.textContent = '200';
+      setTimeout(() => { badgeAI.className = 'response-badge show-200'; }, 400);
+      setTimeout(() => {
+        $('or-connector').classList.remove('active-orange');
+        $('icon-openrouter').classList.remove('glow-orange');
+        clearPackets();
+      }, 2000 * speedMulti);
+      break;
+
+    case 'ai-glow-browser-success':
+      $('icon-browser').classList.add('glow-fuchsia');
+      addRipple($('icon-browser'), '#e879f9');
+      const nbAI = $('notif-bubble');
+      nbAI.textContent = '✓ AI Reply';
+      nbAI.classList.add('show');
+      $('response-badge').className = 'response-badge';
+      break;
+  }
+}
+
+function renderPhase(idx) {
+  const s = scenarios[currentMethod];
+  const phases = s.phases;
+  if (idx < 0 || idx >= phases.length) return;
+
+  const ph = phases[idx];
+  clearGlows();
+
+  // Progress
+  $('progress-fill').style.width = ((idx+1)/phases.length * 100) + '%';
+
+  // Explain card
+  $('explain-step').textContent = String(idx+1).padStart(2,'0');
+  $('explain-step').className = 'explain-step colored';
+  $('explain-title').textContent = ph.title;
+  $('explain-text').textContent = ph.text;
+  $('explain-code').innerHTML = ph.code;
+
+  // Activity row
+  const ar = $('activity-row');
+  ar.style.opacity = '1';
+  ar.innerHTML = `<span class="activity-tag" style="background:${ph.activityColor}22;color:${ph.activityColor};border:1px solid ${ph.activityColor}66">${ph.activityLabel}</span><span style="color:var(--text-dim)">Step ${idx+1} of ${phases.length}</span>`;
+
+  // Card border
+  $('explain-card').style.borderColor = ph.activityColor + '55';
+
+  // Phase dots
+  const strip = $('phase-strip');
+  strip.querySelectorAll('.phase-dot').forEach((d,i) => {
+    d.className = 'phase-dot' + (i === idx ? ' active' : i < idx ? ' done' : '');
+  });
+
+  // Run animation
+  runAnim(ph.anim);
+}
+
+function buildPhaseDots() {
+  const strip = $('phase-strip');
+  strip.innerHTML = '';
+  scenarios[currentMethod].phases.forEach((_,i) => {
+    const d = document.createElement('div');
+    d.className = 'phase-dot';
+    d.onclick = () => { currentPhase = i; renderPhase(i); };
+    strip.appendChild(d);
+  });
+}
+
+// ── Controls ───────────────────────────────────────────────────────────────
+function togglePlay() {
+  if (isPlaying) {
+    pause();
+  } else {
+    play();
+  }
+}
+
+function play() {
+  isPlaying = true;
+  $('play-icon').innerHTML = '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>';
+  if (currentPhase >= scenarios[currentMethod].phases.length - 1) {
+    currentPhase = -1;
+  }
+  advance();
+}
+
+function advance() {
+  if (!isPlaying) return;
+  currentPhase++;
+  if (currentPhase >= scenarios[currentMethod].phases.length) {
+    pause();
+    return;
+  }
+  renderPhase(currentPhase);
+  playTimer = setTimeout(advance, 2800 * speedMulti);
+}
+
+function pause() {
+  isPlaying = false;
+  clearTimeout(playTimer);
+  $('play-icon').innerHTML = '<polygon points="5 3 19 12 5 21 5 3"/>';
+}
+
+function stepForward() {
+  pause();
+  if (currentPhase < scenarios[currentMethod].phases.length - 1) {
+    currentPhase++;
+    renderPhase(currentPhase);
+  }
+}
+
+function stepBack() {
+  pause();
+  if (currentPhase > 0) {
+    currentPhase--;
+    renderPhase(currentPhase);
+  }
+}
+
+function restart() {
+  pause();
+  clearGlows();
+  currentPhase = -1;
+  $('progress-fill').style.width = '0%';
+  $('explain-step').className = 'explain-step';
+  $('explain-step').textContent = '01';
+  if (aiModeOn) {
+    $('explain-title').textContent = 'Ready to explore AI connectivity';
+    $('explain-text').textContent = 'See how your app talks to an AI model through OpenRouter — from user prompt to system prompt, through the AI gateway, and back to your browser. Hit Play to walk through it step by step.';
+  } else {
+    $('explain-title').textContent = 'Ready to begin';
+    $('explain-text').textContent = 'Pick an HTTP method above, then hit Play to see what happens when a browser talks to a server. Each step will be explained as it happens.';
+  }
+  $('explain-code').innerHTML = '<span class="muted">// Waiting...</span>\n<span class="muted">// Press Play to start</span>\n<span class="muted">// ↓</span>';
+  $('activity-row').style.opacity = '0';
+  $('explain-card').style.borderColor = '';
+  $('phase-strip').querySelectorAll('.phase-dot').forEach(d => d.className = 'phase-dot');
+}
+
+function selectMethod(m) {
+  // If AI mode was on, turn it off
+  if (aiModeOn) {
+    aiModeOn = false;
+    $('btn-ai').classList.remove('active');
+    $('db-connector').style.display = 'block';
+    $('actor-db').style.display     = 'flex';
+    $('or-connector').style.display  = 'none';
+    $('actor-openrouter').style.display = 'none';
+    $('ai-connector').style.display  = 'none';
+    $('actor-aimodel').style.display  = 'none';
+    $('legend-ai').style.display  = 'none';
+    $('legend-ai2').style.display = 'none';
+  }
+  currentMethod = m;
+  pause();
+  // update buttons
+  ['GET','POST','PUT','DELETE'].forEach(method => {
+    const map = {GET:'get',POST:'post',PUT:'put',DELETE:'del'};
+    const btn = $('btn-' + map[method]);
+    btn.className = 'method-btn';
+    if (method === m) {
+      const cls = {GET:'active-get',POST:'active-post',PUT:'active-put',DELETE:'active-del'}[method];
+      btn.className = 'method-btn ' + cls;
+    }
+  });
+  buildPhaseDots();
+  restart();
+}
+
+function setSpeed(v) {
+  speedMulti = v;
+  ['spd-slow','spd-norm','spd-fast'].forEach(id => $( id ).classList.remove('active'));
+  if (v === 1.6) $('spd-slow').classList.add('active');
+  else if (v === 1) $('spd-norm').classList.add('active');
+  else $('spd-fast').classList.add('active');
+}
+
+function toggleAIMode() {
+  aiModeOn = !aiModeOn;
+  pause();
+  const btn = $('btn-ai');
+
+  if (aiModeOn) {
+    btn.classList.add('active');
+    // Deactivate all HTTP method buttons
+    ['GET','POST','PUT','DELETE'].forEach(method => {
+      const map = {GET:'get',POST:'post',PUT:'put',DELETE:'del'};
+      $('btn-' + map[method]).className = 'method-btn';
+    });
+    // Swap stage: hide DB, show AI chain
+    $('db-connector').style.display     = 'none';
+    $('actor-db').style.display         = 'none';
+    $('or-connector').style.display     = 'block';
+    $('actor-openrouter').style.display = 'flex';
+    $('ai-connector').style.display     = 'block';
+    $('actor-aimodel').style.display    = 'flex';
+    // Show AI legend items
+    $('legend-ai').style.display  = 'flex';
+    $('legend-ai2').style.display = 'flex';
+    // Switch to AI scenario
+    currentMethod = 'AI';
+    buildPhaseDots();
+    restart();
+  } else {
+    btn.classList.remove('active');
+    // Restore DB, hide AI chain
+    $('db-connector').style.display     = 'block';
+    $('actor-db').style.display         = 'flex';
+    $('or-connector').style.display     = 'none';
+    $('actor-openrouter').style.display = 'none';
+    $('ai-connector').style.display     = 'none';
+    $('actor-aimodel').style.display    = 'none';
+    $('legend-ai').style.display  = 'none';
+    $('legend-ai2').style.display = 'none';
+    // Restore GET
+    selectMethod('GET');
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+buildPhaseDots();
+</script>
+</body>
+</html>

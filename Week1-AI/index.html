@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How Does AI Actually Work?</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+    🤖</text></svg>">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #0a0a14 0%, #0f0f1e 50%, #0a0a14 100%);
+      font-family: Georgia, 'Times New Roman', serif;
+      color: #e2e8f0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ── */
+    header {
+      text-align: center;
+      padding: 40px 24px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(245,158,11,0.1);
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: 20px;
+      padding: 6px 18px;
+      font-size: 12px;
+      font-family: monospace;
+      color: #F59E0B;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: clamp(28px, 5vw, 52px);
+      font-weight: 700;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, #ffffff 0%, #a8b4c8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #64748b;
+      font-size: 16px;
+      font-style: italic;
+    }
+
+    /* ── Step Nav ── */
+    #step-nav {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      padding: 24px 16px 8px;
+      flex-wrap: wrap;
+    }
+    .step-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 30px;
+      border: 2px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      color: #64748b;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: monospace;
+      font-weight: 400;
+      transition: all 0.25s ease;
+      letter-spacing: 0.5px;
+    }
+    .step-btn.active {
+      font-weight: 700;
+    }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px 24px 40px;
+      max-width: 900px;
+      margin: 0 auto;
+      width: 100%;
+      gap: 24px;
+    }
+
+    /* ── Step title ── */
+    #step-emoji { font-size: 48px; margin-bottom: 8px; text-align: center; }
+    #step-title { font-size: clamp(22px, 4vw, 36px); font-weight: 700; text-align: center; }
+
+    /* ── Progress bar ── */
+    #progress-track {
+      width: 100%;
+      height: 3px;
+      background: rgba(255,255,255,0.06);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    #progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 10px;
+      transition: width 0.1s linear;
+    }
+
+    /* ── Stage ── */
+    #stage {
+      width: 100%;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      padding: clamp(20px, 4vw, 40px);
+      min-height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    #stage-glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      border-radius: 20px;
+    }
+    #stage-content { width: 100%; position: relative; z-index: 1; }
+
+    /* ── Explanation cards ── */
+    .cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      width: 100%;
+    }
+    @media (max-width: 540px) { .cards { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(255,255,255,0.03);
+      border-radius: 16px;
+      padding: 20px;
+    }
+    .card-label {
+      font-size: 11px;
+      letter-spacing: 2px;
+      font-family: monospace;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+    }
+    .card p { font-size: 14px; line-height: 1.7; color: #cbd5e1; }
+    .card.detail { border: 1px solid rgba(255,255,255,0.08); }
+    .card.detail .card-label { color: #64748b; }
+    .card.detail p { color: #94a3b8; }
+
+    /* ── Controls ── */
+    #controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .ctrl-btn {
+      padding: 10px 20px;
+      border-radius: 30px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.04);
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: monospace;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+    .ctrl-btn:disabled { color: #334155; cursor: not-allowed; }
+    #play-btn {
+      padding: 12px 32px;
+      border-radius: 30px;
+      border-width: 2px;
+      border-style: solid;
+      font-size: 15px;
+      font-family: monospace;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 1px;
+    }
+
+    /* ── Step dots ── */
+    #dots { display: flex; gap: 8px; }
+    .dot {
+      height: 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    /* ── Step 0: Prompt ── */
+    #prompt-box {
+      max-width: 600px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    #prompt-inner {
+      background: rgba(0,0,0,0.3);
+      border-radius: 14px;
+      padding: 20px 24px;
+      min-height: 64px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #prompt-text {
+      font-size: clamp(16px, 2.5vw, 22px);
+      color: #f1f5f9;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+      min-height: 30px;
+      display: block;
+      text-align: left;
+      flex: 1;
+    }
+    .cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1.2em;
+      margin-left: 2px;
+      vertical-align: middle;
+      animation: blink 1s step-end infinite;
+    }
+    #prompt-hint { color: #475569; font-size: 13px; margin-top: 16px; font-style: italic; }
+
+    /* ── Step 1: Tokens ── */
+    #token-box { max-width: 650px; margin: 0 auto; text-align: center; }
+    #token-inner {
+      background: rgba(0,0,0,0.3);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .micro-label { font-size: 12px; color: #475569; font-family: monospace; letter-spacing: 1px; margin-bottom: 16px; text-transform: uppercase; }
+    #token-prompt-text { font-size: 18px; color: #64748b; font-family: monospace; margin-bottom: 20px; }
+    #token-count { font-size: 12px; color: #475569; font-family: monospace; letter-spacing: 1px; margin-bottom: 12px; text-transform: uppercase; }
+    #token-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .token-chip {
+      display: inline-block;
+      border-radius: 8px;
+      padding: 6px 14px;
+      font-family: monospace;
+      font-size: 16px;
+      font-weight: 600;
+      animation: popIn 0.3s ease;
+    }
+    #token-hint { color: #475569; font-size: 13px; font-style: italic; }
+
+    /* ── Step 2: Probability ── */
+    #prob-box { max-width: 600px; margin: 0 auto; width: 100%; }
+    #prob-context { text-align: center; margin-bottom: 20px; }
+    #prob-context span { font-family: monospace; color: #64748b; font-size: 14px; }
+    #prob-context div { color: #f1f5f9; font-size: 16px; margin-top: 6px; }
+    #prob-bars {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 12px;
+      height: 200px;
+      padding: 0 16px;
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-star { font-size: 12px; }
+    .bar-pct { font-size: 11px; font-family: monospace; transition: color 0.3s; }
+    .bar-fill {
+      width: 100%;
+      border-radius: 6px 6px 0 0;
+      transition: background 0.3s;
+      position: relative;
+    }
+    .bar-word { font-size: 10px; font-family: monospace; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin-top: 4px; }
+    #prob-hint { color: #475569; font-size: 13px; text-align: center; margin-top: 12px; font-style: italic; }
+
+    /* ── Step 3: Output ── */
+    #output-box { max-width: 600px; margin: 0 auto; text-align: center; width: 100%; }
+    #output-inner {
+      background: rgba(0,0,0,0.3);
+      border-radius: 14px;
+      padding: 28px;
+      min-height: 100px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    #output-status { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+    #output-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #10B981; box-shadow: 0 0 8px #10B981;
+    }
+    #output-dot.pulsing { animation: pulse 1s infinite; }
+    #output-label { font-size: 11px; font-family: monospace; color: #64748b; letter-spacing: 1px; text-transform: uppercase; }
+    #output-text { font-size: clamp(16px, 2.5vw, 22px); line-height: 1.6; color: #f1f5f9; text-align: left; min-height: 60px; }
+    .output-word { display: inline; animation: fadeIn 0.3s ease; }
+    #output-complete {
+      display: none;
+      margin-top: 16px;
+      padding: 12px 20px;
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.3);
+      border-radius: 10px;
+      font-size: 13px;
+      color: #10B981;
+      font-family: monospace;
+      animation: fadeIn 0.4s ease;
+    }
+
+    /* ── Keyframes ── */
+    @keyframes blink   { 0%,100%{opacity:1} 50%{opacity:0} }
+    @keyframes popIn   { from{transform:scale(0.6);opacity:0} to{transform:scale(1);opacity:1} }
+    @keyframes fadeIn  { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:none} }
+    @keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="badge">Week 1 · AI Introduction</div>
+    <h1>How Does AI Actually Work?</h1>
+    <p class="subtitle">From your words to AI's response — step by step</p>
+  </header>
+
+  <!-- Step Nav -->
+  <div id="step-nav"></div>
+
+  <!-- Main -->
+  <main>
+    <div style="text-align:center;width:100%">
+      <div id="step-emoji"></div>
+      <h2 id="step-title"></h2>
+    </div>
+
+    <div id="progress-track">
+      <div id="progress-fill"></div>
+    </div>
+
+    <div id="stage">
+      <div id="stage-glow"></div>
+      <div id="stage-content">
+
+        <!-- Step 0 -->
+        <div id="view-0" class="step-view" style="display:none">
+          <div id="prompt-box">
+            <div id="prompt-inner">
+              <span style="font-size:20px">💬</span>
+              <span id="prompt-text"><span class="cursor" id="cursor-0"></span></span>
+            </div>
+            <p id="prompt-hint">This is your prompt — your message to the AI</p>
+          </div>
+        </div>
+
+        <!-- Step 1 -->
+        <div id="view-1" class="step-view" style="display:none">
+          <div id="token-box">
+            <div id="token-inner">
+              <div class="micro-label">Original prompt</div>
+              <div id="token-prompt-text">"What color is the sky?"</div>
+              <div id="token-count" class="micro-label">Tokens (0/6)</div>
+              <div id="token-list"></div>
+            </div>
+            <p id="token-hint">Each colored block = one token. The AI reads these, not full sentences.</p>
+          </div>
+        </div>
+
+        <!-- Step 2 -->
+        <div id="view-2" class="step-view" style="display:none">
+          <div id="prob-box">
+            <div id="prob-context">
+              <span>After "What color is the..."</span>
+              <div>What word comes next? The AI checks thousands of possibilities...</div>
+            </div>
+            <div id="prob-bars"></div>
+            <p id="prob-hint">⭐ The highest probability word gets chosen — then the process repeats!</p>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div id="view-3" class="step-view" style="display:none">
+          <div id="output-box">
+            <div id="output-inner">
+              <div id="output-status">
+                <div id="output-dot" class="pulsing"></div>
+                <span id="output-label">AI Response</span>
+              </div>
+              <div id="output-text"></div>
+            </div>
+            <div id="output-complete"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Explanation cards -->
+    <div class="cards">
+      <div class="card what" id="card-what">
+        <div class="card-label" id="card-what-label">What's happening</div>
+        <p id="card-what-text"></p>
+      </div>
+      <div class="card detail">
+        <div class="card-label">Fun detail</div>
+        <p id="card-detail-text"></p>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div id="controls">
+      <button class="ctrl-btn" id="restart-btn">↺ Restart</button>
+      <button id="play-btn">▶ Play</button>
+      <button class="ctrl-btn" id="next-btn">Next →</button>
+    </div>
+
+    <!-- Dots -->
+    <div id="dots"></div>
+  </main>
+
+  <script>
+    // ── Data ─────────────────────────────────────────────────────
+    const STEPS = [
+      {
+        id: "prompt", label: "Step 1", title: "You Type a Prompt", emoji: "✍️", color: "#F59E0B",
+        description: "Everything starts with you. When you type a message to an AI, that text is called a [prompt]. It's your instruction, your question, your idea — written in plain English (or any language!).",
+        detail: "The AI doesn't 'see' your message the way you do. Before it can do anything, it needs to prepare your text for processing. Think of it like handing a recipe card to a chef — first they need to read it.",
+      },
+      {
+        id: "tokenize", label: "Step 2", title: "Breaking Into Tokens", emoji: "✂️", color: "#10B981",
+        description: "The AI breaks your prompt into small pieces called [tokens]. A token is roughly a word, part of a word, or even punctuation. This is how the AI 'reads' your text.",
+        detail: "For example, the word 'unforgettable' might become 3 tokens: 'un', 'forget', 'table'. Short common words like 'the' or 'is' are usually one token each. Roughly 4 characters = 1 token.",
+      },
+      {
+        id: "process", label: "Step 3", title: "Predicting What Comes Next", emoji: "🧠", color: "#8B5CF6",
+        description: "Here's the magic: the AI looks at all your tokens and asks itself — ['What word is most likely to come next?'] It does this using patterns learned from billions of pieces of text.",
+        detail: "The AI assigns a probability (a percentage) to thousands of possible next words. Higher probability = more likely to be chosen. It's like autocomplete, but incredibly powerful.",
+      },
+      {
+        id: "output", label: "Step 4", title: "Generating the Response", emoji: "💬", color: "#F43F5E",
+        description: "The AI picks the most likely next token, then repeats the process — over and over — until it finishes its response. That's why you sometimes see text appear word by word!",
+        detail: "Each word choice influences the next one. This chain of predictions is how the AI creates sentences, paragraphs, and entire essays — one token at a time.",
+      },
+    ];
+
+    const SAMPLE_PROMPT = "What color is the sky?";
+
+    const TOKENS = [
+      { text: "What",   color: "#F59E0B" },
+      { text: " color", color: "#10B981" },
+      { text: " is",    color: "#8B5CF6" },
+      { text: " the",   color: "#F43F5E" },
+      { text: " sky",   color: "#F59E0B" },
+      { text: "?",      color: "#10B981" },
+    ];
+
+    const PROBABILITIES = [
+      { word: "blue",       prob: 88 },
+      { word: "light blue", prob: 71 },
+      { word: "gray",       prob: 45 },
+      { word: "orange",     prob: 34 },
+      { word: "red",        prob: 22 },
+      { word: "black",      prob: 14 },
+    ];
+
+    const OUTPUT_WORDS = ["The"," sky"," appears"," blue"," because"," of"," a"," process"," called"," Rayleigh"," scattering","."," ☁️"];
+
+    // ── Timing ───────────────────────────────────────────────────
+    const TYPING_SPEED  = 110;
+    const TOKEN_SPEED   = 700;
+    const PROB_FRAMES   = 180;
+    const WORD_SPEED    = 420;
+    const STEP_HOLD     = 2000;
+    const BETWEEN_STEPS = 1800;
+
+    // ── State ────────────────────────────────────────────────────
+    let currentStep = 0;
+    let isPlaying   = false;
+    let stepProgress = 0;
+
+    // Progress counters (for seamless pause/resume)
+    let charIndex  = 0;
+    let tokenIndex = 0;
+    let probFrame  = 0;
+    let wordIndex  = 0;
+
+    // Timer handles
+    let rafHandle      = null;
+    let holdHandle     = null;
+    let intervalHandle = null;
+
+    // ── Helpers ──────────────────────────────────────────────────
+    function clearAllTimers() {
+      if (rafHandle)      cancelAnimationFrame(rafHandle);
+      if (holdHandle)     clearTimeout(holdHandle);
+      if (intervalHandle) clearInterval(intervalHandle);
+      rafHandle = holdHandle = intervalHandle = null;
+    }
+
+    function hexToRgb(hex) {
+      return [
+        parseInt(hex.slice(1,3),16),
+        parseInt(hex.slice(3,5),16),
+        parseInt(hex.slice(5,7),16)
+      ].join(",");
+    }
+
+    function setProgress(pct) {
+      stepProgress = pct;
+      const fill = document.getElementById("progress-fill");
+      fill.style.width = pct + "%";
+      fill.style.background = `linear-gradient(90deg, ${STEPS[currentStep].color}, ${STEPS[currentStep].color}88)`;
+    }
+
+    // Bold bracketed text in descriptions
+    function renderDescription(text, color) {
+      return text.replace(/\[([^\]]+)\]/g, `<strong style="color:${color}">$1</strong>`);
+    }
+
+    // ── UI update ─────────────────────────────────────────────────
+    function updateStaticUI() {
+      const s = STEPS[currentStep];
+
+      // Emoji + title
+      document.getElementById("step-emoji").textContent = s.emoji;
+      document.getElementById("step-emoji").style.filter = `drop-shadow(0 0 20px ${s.color})`;
+      document.getElementById("step-title").textContent  = s.title;
+      document.getElementById("step-title").style.color  = s.color;
+
+      // Stage glow
+      document.getElementById("stage-glow").style.background =
+        `radial-gradient(ellipse at 50% 50%, ${s.color}08, transparent 70%)`;
+
+      // Cards
+      document.getElementById("card-what").style.border = `1px solid ${s.color}33`;
+      document.getElementById("card-what-label").style.color = s.color;
+      document.getElementById("card-what-text").innerHTML = renderDescription(s.description, s.color);
+      document.getElementById("card-detail-text").textContent = s.detail;
+
+      // Play button
+      const pb = document.getElementById("play-btn");
+      pb.style.borderColor  = s.color;
+      pb.style.background   = `linear-gradient(135deg, ${s.color}22, ${s.color}11)`;
+      pb.style.color        = s.color;
+      pb.style.boxShadow    = isPlaying ? `0 0 24px ${s.color}44` : "none";
+      pb.textContent        = isPlaying ? "⏸ Pause" : "▶ Play";
+
+      // Step nav
+      document.querySelectorAll(".step-btn").forEach((btn, i) => {
+        const active = i === currentStep;
+        btn.classList.toggle("active", active);
+        btn.style.border     = active ? `2px solid ${STEPS[i].color}` : "2px solid rgba(255,255,255,0.08)";
+        btn.style.background = active ? `rgba(${hexToRgb(STEPS[i].color)},0.12)` : "rgba(255,255,255,0.03)";
+        btn.style.color      = active ? STEPS[i].color : "#64748b";
+      });
+
+      // Dots
+      document.querySelectorAll(".dot").forEach((d, i) => {
+        d.style.width      = i === currentStep ? "24px" : "8px";
+        d.style.background = i === currentStep ? STEPS[i].color : i < currentStep ? "#334155" : "#1e293b";
+      });
+
+      // Next btn
+      document.getElementById("next-btn").disabled = currentStep >= STEPS.length - 1;
+
+      // Show correct view
+      document.querySelectorAll(".step-view").forEach((v, i) => {
+        v.style.display = i === currentStep ? "block" : "none";
+      });
+    }
+
+    // ── Reset step visual + counter ───────────────────────────────
+    function resetStep(step) {
+      setProgress(0);
+      if (step === 0) {
+        charIndex = 0;
+        document.getElementById("prompt-text").innerHTML = '<span class="cursor" style="background:' + STEPS[0].color + '"></span>';
+        document.getElementById("prompt-inner").style.border = `1px solid ${STEPS[0].color}44`;
+        document.getElementById("prompt-inner").style.boxShadow = `0 0 30px ${STEPS[0].color}11`;
+        document.getElementById("cursor-0") && (document.getElementById("cursor-0").style.background = STEPS[0].color);
+      }
+      if (step === 1) {
+        tokenIndex = 0;
+        document.getElementById("token-list").innerHTML = "";
+        document.getElementById("token-count").textContent = `Tokens (0/${TOKENS.length})`;
+      }
+      if (step === 2) {
+        probFrame = 0;
+        renderBars(PROBABILITIES.map(() => 0), null);
+      }
+      if (step === 3) {
+        wordIndex = 0;
+        document.getElementById("output-text").innerHTML = "";
+        document.getElementById("output-complete").style.display = "none";
+        document.getElementById("output-dot").classList.add("pulsing");
+        document.getElementById("output-inner").style.border = `1px solid ${STEPS[3].color}33`;
+      }
+    }
+
+    // ── Render helpers ─────────────────────────────────────────────
+    function renderPrompt(i) {
+      const color  = STEPS[0].color;
+      const text   = SAMPLE_PROMPT.slice(0, i);
+      const el     = document.getElementById("prompt-text");
+      el.innerHTML = text + `<span class="cursor" style="background:${color}"></span>`;
+    }
+
+    function renderBars(heights, selected) {
+      const container = document.getElementById("prob-bars");
+      // Build if empty
+      if (container.children.length === 0) {
+        PROBABILITIES.forEach((item, i) => {
+          const col  = document.createElement("div");
+          col.className = "bar-col";
+          col.dataset.i = i;
+          col.innerHTML = `
+            <div class="bar-star" data-star="${i}" style="visibility:hidden">⭐</div>
+            <div class="bar-pct"  data-pct="${i}"  style="color:#64748b">0%</div>
+            <div class="bar-fill" data-fill="${i}" style="height:0px;background:linear-gradient(0deg,#8B5CF633,#8B5CF666);border:1px solid #8B5CF633"></div>
+            <div class="bar-word" data-word="${i}" style="color:#475569">${item.word}</div>
+          `;
+          container.appendChild(col);
+        });
+      }
+      PROBABILITIES.forEach((item, i) => {
+        const h     = heights[i] || 0;
+        const isSel = selected === i;
+        container.querySelector(`[data-pct="${i}"]`).textContent  = Math.round(h) + "%";
+        container.querySelector(`[data-pct="${i}"]`).style.color  = isSel ? "#F59E0B" : "#64748b";
+        container.querySelector(`[data-pct="${i}"]`).style.fontWeight = isSel ? "700" : "400";
+        const fill = container.querySelector(`[data-fill="${i}"]`);
+        fill.style.height     = (h * 1.3) + "px";
+        fill.style.background = isSel ? "linear-gradient(0deg,#F59E0B,#FCD34D)" : "linear-gradient(0deg,#8B5CF633,#8B5CF666)";
+        fill.style.border     = isSel ? "1px solid #F59E0B" : "1px solid #8B5CF633";
+        fill.style.boxShadow  = isSel ? "0 0 16px #F59E0B44" : "none";
+        container.querySelector(`[data-star="${i}"]`).style.visibility = isSel ? "visible" : "hidden";
+        container.querySelector(`[data-word="${i}"]`).style.color      = isSel ? "#F59E0B" : "#475569";
+        container.querySelector(`[data-word="${i}"]`).style.fontWeight = isSel ? "700" : "400";
+      });
+    }
+
+    function renderOutputWords(count, color) {
+      const el = document.getElementById("output-text");
+      el.innerHTML = "";
+      for (let i = 0; i < count; i++) {
+        const span = document.createElement("span");
+        span.className   = "output-word";
+        span.textContent = OUTPUT_WORDS[i];
+        span.style.color = (i === count - 1) ? color : "#f1f5f9";
+        el.appendChild(span);
+      }
+      if (count > 0 && count < OUTPUT_WORDS.length) {
+        const cur = document.createElement("span");
+        cur.className = "cursor";
+        cur.style.background = color;
+        el.appendChild(cur);
+      }
+    }
+
+    // ── Core animation runner ─────────────────────────────────────
+    function runStepAnimation(step, onComplete) {
+      clearAllTimers();
+
+      // Step 0 — typewriter
+      if (step === 0) {
+        intervalHandle = setInterval(() => {
+          charIndex++;
+          renderPrompt(charIndex);
+          setProgress((charIndex / SAMPLE_PROMPT.length) * 100);
+          if (charIndex >= SAMPLE_PROMPT.length) {
+            clearInterval(intervalHandle); intervalHandle = null;
+            holdHandle = setTimeout(onComplete, STEP_HOLD);
+          }
+        }, TYPING_SPEED);
+      }
+
+      // Step 1 — tokens
+      if (step === 1) {
+        intervalHandle = setInterval(() => {
+          tokenIndex++;
+          const t = TOKENS[tokenIndex - 1];
+          const chip = document.createElement("span");
+          chip.className   = "token-chip";
+          chip.textContent = t.text.trim() || "·";
+          chip.style.background = t.color + "22";
+          chip.style.border     = `1px solid ${t.color}66`;
+          chip.style.color      = t.color;
+          document.getElementById("token-list").appendChild(chip);
+          document.getElementById("token-count").textContent = `Tokens (${tokenIndex}/${TOKENS.length})`;
+          setProgress((tokenIndex / TOKENS.length) * 100);
+          if (tokenIndex >= TOKENS.length) {
+            clearInterval(intervalHandle); intervalHandle = null;
+            holdHandle = setTimeout(onComplete, STEP_HOLD);
+          }
+        }, TOKEN_SPEED);
+      }
+
+      // Step 2 — probability bars
+      if (step === 2) {
+        const animate = () => {
+          probFrame++;
+          const t    = Math.min(probFrame / PROB_FRAMES, 1);
+          const ease = 1 - Math.pow(1 - t, 3);
+          renderBars(PROBABILITIES.map(p => p.prob * ease), null);
+          setProgress(t * 100);
+          if (probFrame < PROB_FRAMES) {
+            rafHandle = requestAnimationFrame(animate);
+          } else {
+            renderBars(PROBABILITIES.map(p => p.prob), 0);
+            holdHandle = setTimeout(onComplete, STEP_HOLD);
+          }
+        };
+        rafHandle = requestAnimationFrame(animate);
+      }
+
+      // Step 3 — output words
+      if (step === 3) {
+        const color = STEPS[3].color;
+        intervalHandle = setInterval(() => {
+          wordIndex++;
+          renderOutputWords(wordIndex, color);
+          setProgress((wordIndex / OUTPUT_WORDS.length) * 100);
+          if (wordIndex >= OUTPUT_WORDS.length) {
+            clearInterval(intervalHandle); intervalHandle = null;
+            document.getElementById("output-dot").classList.remove("pulsing");
+            document.getElementById("output-complete").style.display = "block";
+            document.getElementById("output-complete").textContent =
+              `✓ Response complete — ${OUTPUT_WORDS.length} tokens generated, one at a time!`;
+            holdHandle = setTimeout(onComplete, STEP_HOLD);
+          }
+        }, WORD_SPEED);
+      }
+    }
+
+    // ── Play / Pause ─────────────────────────────────────────────
+    function handlePlay() {
+      if (isPlaying) {
+        clearAllTimers();
+        isPlaying = false;
+        updateStaticUI();
+        return;
+      }
+      isPlaying = true;
+      updateStaticUI();
+
+      function advanceTo(step) {
+        if (step >= STEPS.length) { isPlaying = false; updateStaticUI(); return; }
+        resetStep(step);
+        currentStep = step;
+        updateStaticUI();
+        runStepAnimation(step, () => {
+          holdHandle = setTimeout(() => advanceTo(step + 1), BETWEEN_STEPS);
+        });
+      }
+
+      // Resume current step from where we left off, then chain
+      runStepAnimation(currentStep, () => {
+        holdHandle = setTimeout(() => advanceTo(currentStep + 1), BETWEEN_STEPS);
+      });
+    }
+
+    // ── Navigate to step ─────────────────────────────────────────
+    function goToStep(step) {
+      clearAllTimers();
+      isPlaying = false;
+      currentStep = step;
+
+      // Fill in completed states for prior steps
+      if (step > 0) { charIndex = SAMPLE_PROMPT.length; }
+      if (step > 1) { tokenIndex = TOKENS.length; }
+      if (step > 2) { probFrame = PROB_FRAMES; }
+      if (step > 3) { wordIndex = OUTPUT_WORDS.length; }
+
+      resetStep(step);
+      updateStaticUI();
+
+      // Show completed state of prior steps so they look done
+      if (step > 0) renderPrompt(SAMPLE_PROMPT.length);
+      if (step > 1) {
+        TOKENS.forEach(t => {
+          const chip = document.createElement("span");
+          chip.className = "token-chip";
+          chip.textContent = t.text.trim() || "·";
+          chip.style.background = t.color + "22";
+          chip.style.border = `1px solid ${t.color}66`;
+          chip.style.color  = t.color;
+          document.getElementById("token-list").appendChild(chip);
+        });
+        document.getElementById("token-count").textContent = `Tokens (${TOKENS.length}/${TOKENS.length})`;
+      }
+      if (step > 2) renderBars(PROBABILITIES.map(p => p.prob), 0);
+      if (step > 3) {
+        renderOutputWords(OUTPUT_WORDS.length, STEPS[3].color);
+        document.getElementById("output-complete").style.display = "block";
+        document.getElementById("output-complete").textContent =
+          `✓ Response complete — ${OUTPUT_WORDS.length} tokens generated, one at a time!`;
+      }
+    }
+
+    // ── Restart ──────────────────────────────────────────────────
+    function handleRestart() {
+      clearAllTimers();
+      isPlaying = false;
+      currentStep = 0;
+      charIndex = tokenIndex = probFrame = wordIndex = 0;
+      document.getElementById("token-list").innerHTML = "";
+      document.getElementById("prob-bars").innerHTML  = "";
+      document.getElementById("output-text").innerHTML = "";
+      document.getElementById("output-complete").style.display = "none";
+      resetStep(0);
+      updateStaticUI();
+    }
+
+    // ── Build static nav elements ─────────────────────────────────
+    function buildNav() {
+      const nav = document.getElementById("step-nav");
+      STEPS.forEach((s, i) => {
+        const btn = document.createElement("button");
+        btn.className   = "step-btn";
+        btn.innerHTML   = `<span>${s.emoji}</span><span>${s.label}</span>`;
+        btn.onclick     = () => goToStep(i);
+        nav.appendChild(btn);
+      });
+
+      const dots = document.getElementById("dots");
+      STEPS.forEach((s, i) => {
+        const d = document.createElement("div");
+        d.className = "dot";
+        d.onclick   = () => goToStep(i);
+        dots.appendChild(d);
+      });
+    }
+
+    // ── Wire up buttons ───────────────────────────────────────────
+    document.getElementById("play-btn").onclick    = handlePlay;
+    document.getElementById("restart-btn").onclick = handleRestart;
+    document.getElementById("next-btn").onclick    = () => {
+      if (currentStep < STEPS.length - 1) goToStep(currentStep + 1);
+    };
+
+    // ── Init ──────────────────────────────────────────────────────
+    buildNav();
+    goToStep(0);
+  </script>
+</body>
+</html>

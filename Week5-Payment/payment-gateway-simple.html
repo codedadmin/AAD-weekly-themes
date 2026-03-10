@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+
+
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+💳</text></svg>">
+
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>How Payment Gateways Work — Week 5 Day 1</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Nunito:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f4f6fb;
+  --white:#ffffff;
+  --border:#e4e8f0;
+  --text:#1a1d2e;
+  --muted:#8892a4;
+  --blue:#3b7fff;
+  --blue-light:#eef3ff;
+  --green:#16a86a;
+  --green-light:#edfaf3;
+  --amber:#f59e0b;
+  --amber-light:#fffbeb;
+  --red:#ef4444;
+  --red-light:#fff1f1;
+  --purple:#7c3aed;
+  --purple-light:#f5f0ff;
+  --teal:#0ea5e9;
+  --teal-light:#f0f9ff;
+}
+
+html,body{
+  height:100%;font-family:'Nunito',sans-serif;
+  background:var(--bg);color:var(--text);
+  overflow:hidden;
+}
+
+/* ── HEADER ── */
+.header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;background:var(--white);
+  border-bottom:1px solid var(--border);
+  flex-shrink:0;z-index:10;
+}
+.header-title{
+  font-family:'Syne',sans-serif;font-size:15px;font-weight:700;
+  color:var(--text);display:flex;align-items:center;gap:10px;
+}
+.badge{
+  font-size:10px;font-family:'Nunito',monospace;font-weight:700;
+  padding:3px 10px;border-radius:20px;letter-spacing:0.06em;
+  text-transform:uppercase;
+}
+.badge-amber{background:var(--amber-light);color:var(--amber);border:1px solid #fde68a;}
+.badge-green{background:var(--green-light);color:var(--green);border:1px solid #a7f3d0;}
+.badge-blue{background:var(--blue-light);color:var(--blue);border:1px solid #bfdbfe;}
+.badge-red{background:var(--red-light);color:var(--red);border:1px solid #fecaca;}
+.badge-purple{background:var(--purple-light);color:var(--purple);border:1px solid #ddd6fe;}
+
+.restart-btn{
+  background:none;border:1.5px solid var(--border);color:var(--muted);
+  font-family:'Nunito',sans-serif;font-weight:600;font-size:12px;
+  padding:7px 16px;border-radius:20px;cursor:pointer;transition:all 0.2s;
+}
+.restart-btn:hover{border-color:var(--blue);color:var(--blue);}
+
+/* ── PROGRESS BAR ── */
+.progress-wrap{
+  background:var(--white);border-bottom:1px solid var(--border);
+  padding:12px 28px;flex-shrink:0;
+}
+.progress-steps{
+  display:flex;align-items:center;gap:4px;
+  max-width:700px;margin:0 auto;
+}
+.prog-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--border);transition:all 0.3s;flex-shrink:0;
+}
+.prog-dot.done{background:var(--green);}
+.prog-dot.current{background:var(--blue);transform:scale(1.4);box-shadow:0 0 0 3px rgba(59,127,255,0.15);}
+.prog-dot.fail{background:var(--red);}
+.prog-line{flex:1;height:2px;background:var(--border);border-radius:1px;transition:background 0.3s;}
+.prog-line.done{background:var(--green);}
+
+/* ── MAIN STAGE ── */
+.stage{
+  flex:1;display:flex;align-items:center;justify-content:center;
+  padding:24px;overflow:hidden;position:relative;
+}
+
+/* ── CARD ── */
+.card{
+  background:var(--white);border-radius:24px;
+  border:1.5px solid var(--border);
+  box-shadow:0 4px 32px rgba(0,0,0,0.06);
+  width:100%;max-width:560px;
+  padding:0;overflow:hidden;
+  display:none;
+  animation:card-in 0.4s cubic-bezier(0.34,1.2,0.64,1) both;
+}
+.card.active{display:block;}
+@keyframes card-in{
+  from{opacity:0;transform:translateY(20px) scale(0.97)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+
+/* CARD VISUAL ZONE */
+.card-visual{
+  height:200px;display:flex;align-items:center;justify-content:center;
+  position:relative;font-size:72px;
+  flex-direction:column;gap:12px;
+  overflow:hidden;
+}
+
+/* CARD BODY */
+.card-body{padding:28px 32px 24px;}
+.card-step-label{
+  font-size:11px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;
+  margin-bottom:10px;display:flex;align-items:center;gap:8px;
+}
+.step-dot{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.card-title{
+  font-family:'Syne',sans-serif;font-size:22px;font-weight:800;
+  color:var(--text);line-height:1.2;margin-bottom:12px;
+}
+.card-body p{
+  font-size:14px;color:var(--muted);line-height:1.7;
+  font-weight:500;
+}
+.card-body p strong{color:var(--text);}
+
+/* HIGHLIGHT BOX */
+.highlight{
+  margin-top:16px;padding:14px 16px;border-radius:12px;
+  font-size:13px;font-weight:600;line-height:1.6;
+  display:flex;align-items:flex-start;gap:12px;
+}
+.highlight-icon{font-size:20px;flex-shrink:0;margin-top:1px;}
+.highlight.blue{background:var(--blue-light);color:#1e40af;border:1px solid #bfdbfe;}
+.highlight.green{background:var(--green-light);color:#065f46;border:1px solid #a7f3d0;}
+.highlight.amber{background:var(--amber-light);color:#92400e;border:1px solid #fde68a;}
+.highlight.red{background:var(--red-light);color:#991b1b;border:1px solid #fecaca;}
+.highlight.purple{background:var(--purple-light);color:#4c1d95;border:1px solid #ddd6fe;}
+
+/* ACTOR ROW */
+.actor-row{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  margin-top:16px;flex-wrap:wrap;
+}
+.actor{
+  display:flex;flex-direction:column;align-items:center;gap:4px;
+}
+.actor-bubble{
+  width:52px;height:52px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:24px;border:2px solid var(--border);background:var(--bg);
+  transition:all 0.4s;
+}
+.actor-bubble.lit-blue{border-color:var(--blue);background:var(--blue-light);box-shadow:0 0 0 4px rgba(59,127,255,0.12);}
+.actor-bubble.lit-green{border-color:var(--green);background:var(--green-light);box-shadow:0 0 0 4px rgba(22,168,106,0.12);}
+.actor-bubble.lit-amber{border-color:var(--amber);background:var(--amber-light);box-shadow:0 0 0 4px rgba(245,158,11,0.12);}
+.actor-bubble.lit-purple{border-color:var(--purple);background:var(--purple-light);box-shadow:0 0 0 4px rgba(124,58,237,0.12);}
+.actor-bubble.lit-red{border-color:var(--red);background:var(--red-light);box-shadow:0 0 0 4px rgba(239,68,68,0.12);}
+.actor-label{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:0.05em;text-align:center;}
+.actor-arrow{font-size:18px;color:var(--border);margin-bottom:16px;transition:color 0.3s;}
+.actor-arrow.active{color:var(--green);}
+.actor-arrow.amber{color:var(--amber);}
+.actor-arrow.purple{color:var(--purple);}
+.actor-arrow.red{color:var(--red);}
+
+/* COMPARISON TABLE */
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
+.compare-col{border-radius:12px;padding:14px;border:1.5px solid var(--border);}
+.compare-col.sandbox{background:var(--blue-light);border-color:#bfdbfe;}
+.compare-col.live{background:var(--red-light);border-color:#fecaca;}
+.compare-col-title{
+  font-family:'Syne',sans-serif;font-size:13px;font-weight:800;
+  margin-bottom:8px;display:flex;align-items:center;gap:6px;
+}
+.compare-col.sandbox .compare-col-title{color:var(--blue);}
+.compare-col.live .compare-col-title{color:var(--red);}
+.compare-item{font-size:12px;color:var(--muted);padding:3px 0;font-weight:600;}
+
+/* CARD FOOTER */
+.card-footer{
+  padding:16px 32px 24px;
+  display:flex;align-items:center;justify-content:space-between;
+  border-top:1px solid var(--border);background:var(--bg);
+  gap:12px;
+}
+.back-btn{
+  background:none;border:1.5px solid var(--border);
+  color:var(--muted);font-family:'Nunito',sans-serif;font-weight:700;font-size:13px;
+  padding:10px 20px;border-radius:20px;cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;gap:6px;
+}
+.back-btn:hover{border-color:var(--text);color:var(--text);}
+.next-btn{
+  flex:1;padding:13px 24px;
+  background:var(--blue);color:#fff;
+  border:none;border-radius:20px;
+  font-family:'Syne',sans-serif;font-size:14px;font-weight:700;
+  cursor:pointer;transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  box-shadow:0 4px 16px rgba(59,127,255,0.3);
+}
+.next-btn:hover{background:#2563eb;transform:translateY(-1px);box-shadow:0 6px 20px rgba(59,127,255,0.4);}
+.next-btn:active{transform:translateY(0);}
+.next-btn.green{background:var(--green);box-shadow:0 4px 16px rgba(22,168,106,0.3);}
+.next-btn.green:hover{background:#0d9153;}
+.next-btn.amber{background:var(--amber);color:#fff;box-shadow:0 4px 16px rgba(245,158,11,0.3);}
+.next-btn.amber:hover{background:#d97706;}
+.next-btn.red{background:var(--red);box-shadow:0 4px 16px rgba(239,68,68,0.3);}
+.next-btn.red:hover{background:#dc2626;}
+
+/* CHOICE BUTTONS */
+.choice-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0;}
+.choice-btn{
+  padding:13px;border-radius:14px;border:2px solid var(--border);
+  background:var(--white);cursor:pointer;
+  font-family:'Syne',sans-serif;font-size:13px;font-weight:700;
+  transition:all 0.2s;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:6px;
+}
+.choice-btn .choice-icon{font-size:24px;}
+.choice-btn.pay{border-color:var(--green);color:var(--green);background:var(--green-light);}
+.choice-btn.pay:hover{background:#d1fae5;transform:translateY(-2px);}
+.choice-btn.cancel{border-color:var(--red);color:var(--red);background:var(--red-light);}
+.choice-btn.cancel:hover{background:#fee2e2;transform:translateY(-2px);}
+
+/* GATEWAY MOCKUP */
+.gw-mock{
+  background:var(--white);border-radius:16px;border:1.5px solid var(--border);
+  padding:16px;margin-top:8px;
+}
+.gw-mock-header{
+  display:flex;align-items:center;gap:8px;margin-bottom:12px;
+  padding-bottom:10px;border-bottom:1px solid var(--border);
+}
+.gw-lock{font-size:14px;}
+.gw-name{font-family:'Syne',sans-serif;font-size:12px;font-weight:800;color:var(--text);}
+.gw-secure{font-size:10px;color:var(--green);font-weight:700;}
+.gw-card-preview{
+  background:linear-gradient(135deg,#1e3a5f,#2d5a8e);
+  border-radius:10px;padding:12px 16px;color:#fff;font-size:11px;
+  font-family:'Nunito',monospace;letter-spacing:0.1em;
+}
+.gw-card-num{font-size:13px;font-weight:700;letter-spacing:0.15em;margin-bottom:4px;}
+.gw-card-sub{opacity:0.7;font-size:10px;}
+
+/* VISUAL BACKGROUNDS */
+.visual-blue{background:linear-gradient(135deg,#dbeafe 0%,#eff6ff 100%);}
+.visual-green{background:linear-gradient(135deg,#d1fae5 0%,#ecfdf5 100%);}
+.visual-amber{background:linear-gradient(135deg,#fef3c7 0%,#fffbeb 100%);}
+.visual-red{background:linear-gradient(135deg,#fee2e2 0%,#fff1f1 100%);}
+.visual-purple{background:linear-gradient(135deg,#ede9fe 0%,#f5f3ff 100%);}
+.visual-teal{background:linear-gradient(135deg,#cffafe 0%,#f0f9ff 100%);}
+.visual-dark{background:linear-gradient(135deg,#1e293b 0%,#0f172a 100%);}
+
+/* BIG EMOJI in visual */
+.big-emoji{font-size:64px;line-height:1;z-index:1;}
+.visual-sub{font-size:12px;font-weight:700;letter-spacing:0.06em;z-index:1;}
+
+/* FLOW MINI DIAGRAM */
+.mini-flow{
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  flex-wrap:wrap;row-gap:8px;
+}
+.mini-node{
+  padding:6px 12px;border-radius:20px;font-size:11px;font-weight:700;
+  display:flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.mini-arrow{font-size:14px;color:var(--muted);}
+
+/* IDEMPOTENCY visual */
+.idem-row{
+  display:flex;align-items:stretch;gap:8px;margin-top:12px;
+}
+.idem-item{
+  flex:1;border-radius:12px;padding:12px;border:1.5px solid var(--border);
+  text-align:center;
+}
+.idem-item .emoji{font-size:24px;margin-bottom:6px;}
+.idem-item .label{font-size:11px;font-weight:700;color:var(--muted);}
+.idem-item .result{font-size:12px;font-weight:700;margin-top:4px;}
+.idem-item.first{background:var(--green-light);border-color:#a7f3d0;}
+.idem-item.first .result{color:var(--green);}
+.idem-item.second{background:var(--amber-light);border-color:#fde68a;}
+.idem-item.second .result{color:var(--amber);}
+
+/* COUNTER ANIMATION */
+.pulse-dot{
+  width:10px;height:10px;border-radius:50%;
+  background:var(--green);
+  animation:dot-pulse 1.5s ease infinite;
+  display:inline-block;margin-right:6px;
+}
+@keyframes dot-pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:0.5}}
+
+/* STEP COUNTER */
+.step-counter{
+  font-size:11px;color:var(--muted);font-weight:700;white-space:nowrap;
+}
+</style>
+</head>
+<body style="display:flex;flex-direction:column;height:100%">
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-title">
+    💳 How Payment Gateways Work
+    <span class="badge badge-amber">Week 5 · Day 1</span>
+  </div>
+  <button class="restart-btn" onclick="goTo(0)">↺ Restart</button>
+</div>
+
+<!-- PROGRESS -->
+<div class="progress-wrap">
+  <div class="progress-steps" id="prog"></div>
+</div>
+
+<!-- STAGE -->
+<div class="stage">
+
+  <!-- ══ CARD 0: Sandbox vs Live ══ -->
+  <div class="card active" id="card-0">
+    <div class="card-visual visual-amber" style="flex-direction:row;gap:0;padding:0;">
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#dbeafe,#eff6ff);height:100%;">
+        <div style="font-size:44px;">🧪</div>
+        <span class="badge badge-blue" style="font-size:11px;">Sandbox</span>
+      </div>
+      <div style="width:3px;background:var(--border);height:100%;flex-shrink:0;"></div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#fee2e2,#fff1f1);height:100%;">
+        <div style="font-size:44px;">💸</div>
+        <span class="badge badge-red" style="font-size:11px;">Live</span>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--amber)">
+        <div class="step-dot" style="background:var(--amber)"></div>
+        Before We Start — Rule #1
+      </div>
+      <div class="card-title">Two modes. One very important rule.</div>
+      <div class="compare">
+        <div class="compare-col sandbox">
+          <div class="compare-col-title">🧪 Sandbox</div>
+          <div class="compare-item">✓ Fake money</div>
+          <div class="compare-item">✓ Test cards</div>
+          <div class="compare-item">✓ Break freely</div>
+          <div class="compare-item" style="margin-top:4px;color:var(--blue);font-weight:700;">← Build here</div>
+        </div>
+        <div class="compare-col live">
+          <div class="compare-col-title">💸 Live</div>
+          <div class="compare-item">⚠ Real money</div>
+          <div class="compare-item">⚠ Real cards</div>
+          <div class="compare-item">⚠ Mistakes cost</div>
+          <div class="compare-item" style="margin-top:4px;color:var(--red);font-weight:700;">← Production only</div>
+        </div>
+      </div>
+      <div class="highlight amber" style="margin-top:12px;">
+        <span class="highlight-icon">📌</span>
+        <span>Always build and test in <strong>Sandbox</strong>. Only switch to Live when you're deploying to real users.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <div class="step-counter" id="sc-0">Step 1 of 9</div>
+      <button class="next-btn amber" onclick="goTo(1)">Got it — Let's Start ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 1: App Dashboard ══ -->
+  <div class="card" id="card-1">
+    <div class="card-visual visual-blue">
+      <div class="big-emoji">📱</div>
+      <div class="visual-sub" style="color:var(--blue)">Your App — Free Plan</div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--blue)">
+        <div class="step-dot" style="background:var(--blue)"></div>
+        Step 1 — The User
+      </div>
+      <div class="card-title">Sara wants to upgrade.</div>
+      <p>Sara is using your app on the <strong>Free plan</strong>. She can see that premium features exist, but they're locked. She taps <strong>"Upgrade to Premium — 5 KD"</strong>.</p>
+      <div class="highlight blue">
+        <span class="highlight-icon">👤</span>
+        <span>That single tap kicks off the entire payment flow. Let's follow it step by step.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(0)">‹ Back</button>
+      <div class="step-counter">Step 2 of 9</div>
+      <button class="next-btn" onclick="goTo(2)">Sara taps Upgrade ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 2: Your Server ══ -->
+  <div class="card" id="card-2">
+    <div class="card-visual visual-teal">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="text-align:center;">
+          <div style="font-size:44px;">📱</div>
+          <div style="font-size:10px;font-weight:700;color:var(--teal);margin-top:4px;">Sara's App</div>
+        </div>
+        <div style="font-size:28px;color:var(--teal);">→</div>
+        <div style="text-align:center;">
+          <div style="font-size:44px;">🖥️</div>
+          <div style="font-size:10px;font-weight:700;color:var(--teal);margin-top:4px;">Your Server</div>
+        </div>
+        <div style="font-size:28px;color:var(--teal);">→</div>
+        <div style="text-align:center;">
+          <div style="font-size:44px;">🛡️</div>
+          <div style="font-size:10px;font-weight:700;color:var(--teal);margin-top:4px;">Gateway</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--teal)">
+        <div class="step-dot" style="background:var(--teal)"></div>
+        Step 2 — Your Server
+      </div>
+      <div class="card-title">Your server talks to the gateway.</div>
+      <p>Your app sends the request to <strong>your server</strong>. Your server then calls the <strong>payment gateway</strong> and says: <em>"I need a payment page for 5 KD."</em></p>
+      <p style="margin-top:8px;">The gateway replies with a <strong>link to their secure payment page</strong> — plus a unique ID called a <strong>Payment Reference</strong> to track this transaction.</p>
+      <div class="highlight blue" style="margin-top:12px;">
+        <span class="highlight-icon">🔖</span>
+        <span>Payment Reference: <strong>order_k83hd92</strong> — a unique ID that follows this payment through every step.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(1)">‹ Back</button>
+      <div class="step-counter">Step 3 of 9</div>
+      <button class="next-btn" onclick="goTo(3)">Next ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 3: Gateway = Middleman ══ -->
+  <div class="card" id="card-3">
+    <div class="card-visual" style="background:linear-gradient(135deg,#fef3c7,#fffbeb);">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="text-align:center;">
+          <div style="font-size:40px;">🧑‍💼</div>
+          <div style="font-size:10px;font-weight:700;color:var(--amber);margin-top:4px;">You (Dev)</div>
+        </div>
+        <div style="font-size:22px;color:#d97706;">✗</div>
+        <div style="text-align:center;">
+          <div style="font-size:40px;">💳</div>
+          <div style="font-size:10px;font-weight:700;color:var(--red);margin-top:4px;">Card Data</div>
+        </div>
+        <div style="width:3px;height:60px;background:var(--border);border-radius:2px;"></div>
+        <div style="text-align:center;">
+          <div style="font-size:40px;">🛡️</div>
+          <div style="font-size:10px;font-weight:700;color:var(--green);margin-top:4px;">Gateway ✓</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--amber)">
+        <div class="step-dot" style="background:var(--amber)"></div>
+        The Big Idea — Middleman
+      </div>
+      <div class="card-title">You never touch the card. Ever.</div>
+      <p>Think of the gateway like a <strong>bank teller behind bulletproof glass</strong>. Sara passes her card to the teller. <strong>You (the developer) wait outside</strong>. You never see the card number, never store it, never touch it.</p>
+      <div class="highlight amber">
+        <span class="highlight-icon">🏦</span>
+        <span>The gateway is <strong>PCI-compliant</strong> — they have the security certifications to handle card data. You don't need them because you never handle card data.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(2)">‹ Back</button>
+      <div class="step-counter">Step 4 of 9</div>
+      <button class="next-btn amber" onclick="goTo(4)">Next ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 4: Redirect to Gateway ══ -->
+  <div class="card" id="card-4">
+    <div class="card-visual" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);flex-direction:column;gap:10px;">
+      <div style="font-size:14px;font-weight:700;color:var(--muted);letter-spacing:0.06em;">🔒 Upayments — Secure Checkout</div>
+      <div class="gw-mock" style="margin:0;width:220px;">
+        <div class="gw-mock-header">
+          <span class="gw-lock">🔒</span>
+          <span class="gw-name">Upayments</span>
+          <span class="gw-secure" style="margin-left:auto;">SECURE</span>
+        </div>
+        <div class="gw-card-preview">
+          <div class="gw-card-num">4242 4242 4242 4242</div>
+          <div class="gw-card-sub">Expiry 12/26 · CVV 123</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--green)">
+        <div class="step-dot" style="background:var(--green)"></div>
+        Step 3 — The Gateway Page
+      </div>
+      <div class="card-title">Sara lands on the gateway's page.</div>
+      <p>Sara's browser is redirected to <strong>Upayments' own secure page</strong> — not your app. She enters her card details here. Your code is completely out of the picture at this point.</p>
+      <div class="highlight green">
+        <span class="highlight-icon">🧪</span>
+        <span>In Sandbox mode, we use a <strong>fake test card: 4242 4242 4242 4242</strong>. No real card. No real charge.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(3)">‹ Back</button>
+      <div class="step-counter">Step 5 of 9</div>
+      <button class="next-btn green" onclick="goTo(5)">Sara sees the payment page ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 5: The Choice ══ -->
+  <div class="card" id="card-5">
+    <div class="card-visual visual-blue" style="flex-direction:column;gap:12px;">
+      <div class="big-emoji">🤔</div>
+      <div class="visual-sub" style="color:var(--blue)">Sara makes a decision…</div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--blue)">
+        <div class="step-dot" style="background:var(--blue)"></div>
+        Step 4 — The Decision
+      </div>
+      <div class="card-title">What does Sara do?</div>
+      <p>Sara is on the gateway's payment page. She has two choices. Each leads to a <strong>very different outcome</strong> in your app. Pick one to see what happens.</p>
+    </div>
+    <div style="padding:0 32px 24px;">
+      <div class="choice-row">
+        <button class="choice-btn pay" onclick="goTo(6)">
+          <span class="choice-icon">✅</span>
+          <span>Sara pays</span>
+          <span style="font-size:10px;font-weight:600;opacity:0.8;">Enters card & confirms</span>
+        </button>
+        <button class="choice-btn cancel" onclick="goTo(9)">
+          <span class="choice-icon">❌</span>
+          <span>Sara cancels</span>
+          <span style="font-size:10px;font-weight:600;opacity:0.8;">Closes or goes back</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ CARD 6: Redirect Back (UX only) ══ -->
+  <div class="card" id="card-6">
+    <div class="card-visual" style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);flex-direction:column;gap:8px;">
+      <div class="big-emoji">🎉</div>
+      <div style="background:var(--white);border:1.5px solid #a7f3d0;border-radius:12px;padding:8px 20px;font-size:12px;font-weight:700;color:var(--green);">
+        Redirecting to /payment/success…
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--green)">
+        <div class="step-dot" style="background:var(--green)"></div>
+        Step 5 — Redirect (UX Only)
+      </div>
+      <div class="card-title">Sara sees a success page. But wait…</div>
+      <p>The gateway sends Sara back to your app's <strong>/payment/success</strong> page. She sees a nice "Payment Received!" message. Great UX — but this is <strong>not how your server knows the payment worked.</strong></p>
+      <div class="highlight red">
+        <span class="highlight-icon">⚠️</span>
+        <span>Anyone can type <strong>/payment/success</strong> in their browser. The redirect is just for the <strong>user's experience</strong> — it's not proof of payment.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(5)">‹ Back</button>
+      <div class="step-counter">Step 6 of 9</div>
+      <button class="next-btn" onclick="goTo(7)">So how does the server know? ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 7: The Webhook ══ -->
+  <div class="card" id="card-7">
+    <div class="card-visual visual-purple">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <div style="text-align:center;">
+          <div style="font-size:44px;">🛡️</div>
+          <div style="font-size:10px;font-weight:700;color:var(--purple);margin-top:4px;">Gateway</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
+          <div style="font-size:22px;color:var(--purple);">→</div>
+          <div style="background:var(--purple);color:#fff;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px;letter-spacing:0.06em;white-space:nowrap;">WEBHOOK</div>
+          <div style="font-size:9px;color:var(--purple);font-weight:700;white-space:nowrap;">Server to Server</div>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:44px;">🖥️</div>
+          <div style="font-size:10px;font-weight:700;color:var(--purple);margin-top:4px;">Your Server</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--purple)">
+        <div class="step-dot" style="background:var(--purple)"></div>
+        Step 6 — The Webhook ⭐ Source of Truth
+      </div>
+      <div class="card-title">The gateway calls your server directly.</div>
+      <p>Right after processing payment, the gateway sends a <strong>direct message to your server</strong> — completely bypassing Sara's browser. This is the <strong>webhook</strong>.</p>
+      <p style="margin-top:8px;">Think of it like a bank calling your business phone: <em>"Confirmed — payment order_k83hd92 went through."</em> You trust the bank's call, not just the customer's word.</p>
+      <div class="highlight purple">
+        <span class="highlight-icon">⭐</span>
+        <span>The <strong>webhook is the source of truth</strong>. It arrives even if Sara closes her browser immediately after paying.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(6)">‹ Back</button>
+      <div class="step-counter">Step 7 of 9</div>
+      <button class="next-btn" style="background:var(--purple);box-shadow:0 4px 16px rgba(124,58,237,0.3);" onclick="goTo(8)">Next ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 8: Idempotency ══ -->
+  <div class="card" id="card-8">
+    <div class="card-visual visual-amber">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:8px;">
+        <div style="font-size:12px;font-weight:700;color:var(--amber);letter-spacing:0.06em;text-transform:uppercase;">Webhook arrives twice?</div>
+        <div style="display:flex;gap:12px;">
+          <div style="text-align:center;background:var(--white);border-radius:12px;padding:10px 14px;border:2px solid #a7f3d0;">
+            <div style="font-size:28px;">1️⃣</div>
+            <div style="font-size:10px;font-weight:700;color:var(--green);margin-top:4px;">Process ✓</div>
+          </div>
+          <div style="text-align:center;background:var(--white);border-radius:12px;padding:10px 14px;border:2px solid #fde68a;">
+            <div style="font-size:28px;">2️⃣</div>
+            <div style="font-size:10px;font-weight:700;color:var(--amber);margin-top:4px;">Skip ↩</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--amber)">
+        <div class="step-dot" style="background:var(--amber)"></div>
+        Step 7 — Idempotency
+      </div>
+      <div class="card-title">What if the webhook fires twice?</div>
+      <p>Networks aren't perfect. The gateway might send the same webhook <strong>twice by accident</strong>. Without protection, Sara could get unlocked twice — or worse, charged twice.</p>
+      <p style="margin-top:8px;">Before doing anything, your server checks: <em>"Have I already processed <strong>order_k83hd92</strong>?"</em></p>
+      <div class="idem-row">
+        <div class="idem-item first">
+          <div class="emoji">1️⃣</div>
+          <div class="label">First webhook</div>
+          <div class="result">✓ Process it</div>
+        </div>
+        <div style="display:flex;align-items:center;font-size:20px;color:var(--border);">→</div>
+        <div class="idem-item second">
+          <div class="emoji">2️⃣</div>
+          <div class="label">Duplicate webhook</div>
+          <div class="result">↩ Already done</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(7)">‹ Back</button>
+      <div class="step-counter">Step 8 of 9</div>
+      <button class="next-btn amber" onclick="goTo(11)">Next ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 9: CANCEL path ══ -->
+  <div class="card" id="card-9">
+    <div class="card-visual visual-red">
+      <div class="big-emoji">😕</div>
+      <div class="visual-sub" style="color:var(--red)">Sara cancelled</div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--red)">
+        <div class="step-dot" style="background:var(--red)"></div>
+        Cancel Path
+      </div>
+      <div class="card-title">No payment. No webhook. No change.</div>
+      <p>Sara went back without paying. The gateway redirects her to your <strong>/payment/failed</strong> page. Her plan stays on Free.</p>
+      <div class="highlight red">
+        <span class="highlight-icon">🔕</span>
+        <span><strong>No webhook is sent</strong> when a payment is cancelled. Your database is never touched. Sara's account is exactly as it was.</span>
+      </div>
+      <div class="mini-flow" style="margin-top:16px;">
+        <div class="mini-node" style="background:var(--red-light);color:var(--red);border:1px solid #fecaca;">❌ Cancelled</div>
+        <div class="mini-arrow">→</div>
+        <div class="mini-node" style="background:var(--amber-light);color:var(--amber);border:1px solid #fde68a;">🔕 No webhook</div>
+        <div class="mini-arrow">→</div>
+        <div class="mini-node" style="background:var(--bg);color:var(--muted);border:1px solid var(--border);">DB unchanged</div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(5)">‹ Back</button>
+      <div class="step-counter" style="font-size:11px;color:var(--muted);">Cancel path</div>
+      <button class="next-btn red" onclick="goTo(10)">See what she sees ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 10: Cancel result ══ -->
+  <div class="card" id="card-10">
+    <div class="card-visual visual-red" style="flex-direction:column;gap:8px;">
+      <div style="background:var(--white);border:1.5px solid #fecaca;border-radius:12px;padding:12px 20px;text-align:center;">
+        <div style="font-size:32px;margin-bottom:4px;">😕</div>
+        <div style="font-size:13px;font-weight:700;color:var(--red);">Payment cancelled</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">Your plan is still Free</div>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--red)">
+        <div class="step-dot" style="background:var(--red)"></div>
+        Cancel Result
+      </div>
+      <div class="card-title">Sara's back. Nothing changed.</div>
+      <p>Sara sees a <strong>"Payment cancelled"</strong> message in your app. She's back on the Free plan. No charge was made. She can try again anytime.</p>
+      <div class="highlight amber">
+        <span class="highlight-icon">💡</span>
+        <span>This is why the <strong>feature gate</strong> always reads from the database — not from the redirect URL. The database is always the truth.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(9)">‹ Back</button>
+      <div class="step-counter">Cancel path — end</div>
+      <button class="next-btn" onclick="goTo(11)">See the full summary ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 11: Feature Gate + Complete ══ -->
+  <div class="card" id="card-11">
+    <div class="card-visual visual-green" style="flex-direction:column;gap:12px;">
+      <div style="display:flex;align-items:center;gap:10px;background:var(--white);border:1.5px solid #a7f3d0;border-radius:14px;padding:12px 20px;">
+        <span style="font-size:28px;">👑</span>
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-weight:800;color:var(--green);font-size:15px;">Premium Active</div>
+          <div style="font-size:11px;color:var(--muted);margin-top:2px;">is_premium = true ✓</div>
+        </div>
+      </div>
+      <div style="font-size:11px;font-weight:700;color:var(--green);">← Feature Gate opened</div>
+    </div>
+    <div class="card-body">
+      <div class="card-step-label" style="color:var(--green)">
+        <div class="step-dot" style="background:var(--green)"></div>
+        Step 8 — Feature Gate + Done 🎉
+      </div>
+      <div class="card-title">Sara's plan is now Premium.</div>
+      <p>Your server received the webhook, verified it, checked idempotency, then set <code style="background:var(--blue-light);color:var(--blue);padding:1px 6px;border-radius:4px;font-size:12px;">is_premium = true</code> in the database.</p>
+      <p style="margin-top:8px;">Your app reads that field and <strong>unlocks premium features</strong> for Sara. Same pattern as Week 4 role-based UI — just a different condition.</p>
+      <div class="highlight green">
+        <span class="highlight-icon">🚪</span>
+        <span><strong>if (user.isPremium) → show premium UI</strong><br/>Same pattern as admin vs. user from Week 4.</span>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(8)">‹ Back</button>
+      <div class="step-counter">Step 9 of 9</div>
+      <button class="next-btn green" onclick="goTo(12)">See the full picture ›</button>
+    </div>
+  </div>
+
+  <!-- ══ CARD 12: Full Summary ══ -->
+  <div class="card" id="card-12">
+    <div class="card-visual" style="background:linear-gradient(135deg,#1e293b,#0f172a);flex-direction:column;gap:8px;">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center;padding:0 12px;">
+        <div class="mini-node" style="background:rgba(59,127,255,0.15);color:#93c5fd;border:1px solid rgba(59,127,255,0.3);">👤 User</div>
+        <div class="mini-arrow" style="color:#4b5563;">→</div>
+        <div class="mini-node" style="background:rgba(14,165,233,0.15);color:#7dd3fc;border:1px solid rgba(14,165,233,0.3);">🖥️ Server</div>
+        <div class="mini-arrow" style="color:#4b5563;">→</div>
+        <div class="mini-node" style="background:rgba(245,158,11,0.15);color:#fcd34d;border:1px solid rgba(245,158,11,0.3);">🛡️ Gateway</div>
+        <div class="mini-arrow" style="color:#4b5563;">→</div>
+        <div class="mini-node" style="background:rgba(167,139,250,0.15);color:#c4b5fd;border:1px solid rgba(167,139,250,0.3);">📡 Webhook</div>
+        <div class="mini-arrow" style="color:#4b5563;">→</div>
+        <div class="mini-node" style="background:rgba(34,212,122,0.15);color:#6ee7b7;border:1px solid rgba(34,212,122,0.3);">🗄️ DB</div>
+        <div class="mini-arrow" style="color:#4b5563;">→</div>
+        <div class="mini-node" style="background:rgba(34,212,122,0.2);color:#6ee7b7;border:1px solid rgba(34,212,122,0.4);">👑 Unlocked</div>
+      </div>
+    </div>
+    <div class="card-body" style="padding-bottom:16px;">
+      <div class="card-step-label" style="color:var(--green)">
+        <div class="step-dot" style="background:var(--green)"></div>
+        You've got it — 4 things to remember
+      </div>
+      <div class="card-title">The complete picture.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+        <div style="background:var(--amber-light);border:1px solid #fde68a;border-radius:10px;padding:10px;">
+          <div style="font-size:16px;margin-bottom:4px;">🧪</div>
+          <div style="font-size:11px;font-weight:700;color:var(--amber);">Sandbox first</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;font-weight:500;">Always build in test mode</div>
+        </div>
+        <div style="background:var(--amber-light);border:1px solid #fde68a;border-radius:10px;padding:10px;">
+          <div style="font-size:16px;margin-bottom:4px;">🛡️</div>
+          <div style="font-size:11px;font-weight:700;color:var(--amber);">You never touch cards</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;font-weight:500;">Gateway is the middleman</div>
+        </div>
+        <div style="background:var(--purple-light);border:1px solid #ddd6fe;border-radius:10px;padding:10px;">
+          <div style="font-size:16px;margin-bottom:4px;">⭐</div>
+          <div style="font-size:11px;font-weight:700;color:var(--purple);">Webhook = truth</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;font-weight:500;">Not the redirect URL</div>
+        </div>
+        <div style="background:var(--amber-light);border:1px solid #fde68a;border-radius:10px;padding:10px;">
+          <div style="font-size:16px;margin-bottom:4px;">🔁</div>
+          <div style="font-size:11px;font-weight:700;color:var(--amber);">Check before acting</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:2px;font-weight:500;">Idempotency prevents doubles</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="back-btn" onclick="goTo(11)">‹ Back</button>
+      <button class="next-btn green" onclick="goTo(0)" style="flex:unset;padding:13px 28px;">↺ Run Again</button>
+    </div>
+  </div>
+
+</div><!-- /stage -->
+
+<script>
+// ── FLOW MAP ──────────────────────────────────────────────────
+// Total unique positions in the progress bar (excludes cancel branch cards 9,10)
+const MAIN_FLOW = [0,1,2,3,4,5,6,7,8,11,12]; // 11 steps
+const CANCEL_BRANCH = [9,10];
+const TOTAL = MAIN_FLOW.length;
+
+// Build progress bar
+const prog = document.getElementById('prog');
+for(let i=0;i<TOTAL;i++){
+  const d = document.createElement('div');
+  d.className='prog-dot';
+  d.id='pd-'+i;
+  prog.appendChild(d);
+  if(i<TOTAL-1){
+    const l = document.createElement('div');
+    l.className='prog-line';
+    l.id='pl-'+i;
+    prog.appendChild(l);
+  }
+}
+
+let current = 0;
+
+function goTo(id){
+  // Hide all
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('active'));
+  document.getElementById('card-'+id).classList.add('active');
+  current = id;
+  updateProgress(id);
+  window.scrollTo(0,0);
+}
+
+function updateProgress(id){
+  const pos = MAIN_FLOW.indexOf(id);
+  const isCancelBranch = CANCEL_BRANCH.includes(id);
+
+  for(let i=0;i<TOTAL;i++){
+    const dot = document.getElementById('pd-'+i);
+    const line = document.getElementById('pl-'+i);
+    dot.classList.remove('done','current','fail');
+    if(line) line.classList.remove('done');
+
+    if(isCancelBranch){
+      // Mark up to the choice point (index 5 in main flow) as done, mark 5 as fail
+      const choicePos = MAIN_FLOW.indexOf(5);
+      if(i < choicePos){ dot.classList.add('done'); if(line) line.classList.add('done'); }
+      else if(i === choicePos){ dot.classList.add('fail'); }
+    } else if(pos === -1){
+      // summary card 12
+      for(let j=0;j<TOTAL;j++){
+        document.getElementById('pd-'+j).classList.add('done');
+        if(document.getElementById('pl-'+j)) document.getElementById('pl-'+j).classList.add('done');
+      }
+      return;
+    } else {
+      if(i < pos){ dot.classList.add('done'); if(line) line.classList.add('done'); }
+      else if(i === pos){ dot.classList.add('current'); }
+    }
+  }
+}
+
+// Init
+updateProgress(0);
+</script>
+</body>
+</html>

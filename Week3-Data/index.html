@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Databases Work — Week 3</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+  💾</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #06070f;
+  --surface: #0e1020;
+  --surface2: #161829;
+  --border: rgba(255,255,255,0.07);
+  --text: #e8eaf2;
+  --muted: #6b7094;
+  --insert: #4f8ef7;
+  --select: #36d9a0;
+  --update: #f5a623;
+  --delete: #f75c5c;
+  --accent: var(--insert);
+  --glow: rgba(79,142,247,0.35);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; inset:0;
+  background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px);
+  pointer-events:none; z-index:9999;
+}
+
+/* HEADER */
+.header {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:18px 32px; border-bottom:1px solid var(--border);
+  background:rgba(14,16,32,0.85); backdrop-filter:blur(20px);
+  position:sticky; top:0; z-index:100;
+}
+.week-badge {
+  font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.15em;
+  color:var(--accent); background:rgba(79,142,247,0.1);
+  border:1px solid rgba(79,142,247,0.25);
+  padding:4px 10px; border-radius:4px; text-transform:uppercase; transition:all 0.3s;
+}
+.header-title { font-size:18px; font-weight:700; letter-spacing:-0.02em; }
+.live-pill {
+  display:flex; align-items:center; gap:7px;
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--select); background:rgba(54,217,160,0.08);
+  border:1px solid rgba(54,217,160,0.2); padding:5px 12px; border-radius:20px;
+}
+.live-dot { width:6px; height:6px; background:var(--select); border-radius:50%; animation:pulsedot 1.5s ease-in-out infinite; }
+@keyframes pulsedot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+/* SCENARIO BAR */
+.scenario-bar {
+  display:flex; gap:8px; padding:14px 32px;
+  background:var(--surface); border-bottom:1px solid var(--border); flex-wrap:wrap;
+}
+.scenario-btn {
+  font-family:'DM Mono',monospace; font-size:12px; font-weight:500;
+  letter-spacing:0.1em; padding:8px 20px; border-radius:6px;
+  border:1px solid var(--border); background:var(--surface2);
+  color:var(--muted); cursor:pointer; transition:all 0.25s; text-transform:uppercase;
+}
+.scenario-btn:hover { color:var(--text); border-color:rgba(255,255,255,0.15); }
+.scenario-btn.active[data-s="insert"] { color:var(--insert); background:rgba(79,142,247,0.1);  border-color:rgba(79,142,247,0.4);  box-shadow:0 0 20px rgba(79,142,247,0.15); }
+.scenario-btn.active[data-s="select"] { color:var(--select); background:rgba(54,217,160,0.1);  border-color:rgba(54,217,160,0.4);  box-shadow:0 0 20px rgba(54,217,160,0.15); }
+.scenario-btn.active[data-s="update"] { color:var(--update); background:rgba(245,166,35,0.1);  border-color:rgba(245,166,35,0.4);  box-shadow:0 0 20px rgba(245,166,35,0.15); }
+.scenario-btn.active[data-s="delete"] { color:var(--delete); background:rgba(247,92,92,0.1);   border-color:rgba(247,92,92,0.4);   box-shadow:0 0 20px rgba(247,92,92,0.15); }
+
+/* MAIN */
+.main { padding:24px 32px; max-width:1400px; margin:0 auto; }
+
+/* STAGE */
+.stage {
+  display:grid; grid-template-columns:1fr 100px 1fr;
+  align-items:center;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:28px 24px; margin-bottom:20px;
+  position:relative; overflow:visible; min-height:240px;
+}
+.stage::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(79,142,247,0.03) 0%,transparent 70%);
+  pointer-events:none; transition:background 0.5s;
+}
+.stage[data-s="select"]::before { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(54,217,160,0.03) 0%,transparent 70%); }
+.stage[data-s="update"]::before { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(245,166,35,0.03) 0%,transparent 70%); }
+.stage[data-s="delete"]::before { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(247,92,92,0.03) 0%,transparent 70%); }
+
+.actor-wrap { display:flex; flex-direction:column; align-items:center; gap:10px; }
+.actor-card {
+  width:100%; max-width:200px; background:var(--surface2);
+  border:1px solid var(--border); border-radius:12px; padding:18px 16px;
+  text-align:center; position:relative; transition:border-color 0.3s,box-shadow 0.3s;
+}
+.actor-card.glow-active  { border-color:var(--accent)!important; box-shadow:0 0 30px var(--glow),0 0 60px var(--glow)!important; }
+.actor-card.glow-success { border-color:var(--accent)!important; box-shadow:0 0 30px var(--glow),0 0 60px var(--glow)!important; }
+.actor-card.scanning::after {
+  content:''; position:absolute; left:0; right:0; height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  animation:scan 1.2s linear infinite; opacity:0.8; top:0;
+}
+@keyframes scan { 0%{top:10%;opacity:1} 100%{top:90%;opacity:0.3} }
+@keyframes actorripple { 0%{box-shadow:0 0 0 0 var(--glow)} 70%{box-shadow:0 0 0 18px transparent} 100%{box-shadow:0 0 0 0 transparent} }
+.actor-card.rippling { animation:actorripple 0.7s ease-out; }
+
+.actor-icon  { font-size:26px; margin-bottom:8px; line-height:1; }
+.actor-name  { font-size:13px; font-weight:700; margin-bottom:2px; }
+.actor-role  { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:0.08em; }
+.actor-status {
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  margin-top:8px; font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); min-height:16px;
+}
+.status-dot { width:5px; height:5px; border-radius:50%; background:var(--muted); transition:background 0.3s; }
+.status-dot.active { background:var(--accent); animation:pulsedot 0.8s ease-in-out infinite; }
+.actor-label {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.1em;
+  padding:3px 8px; border-radius:4px; border:1px solid var(--border);
+  color:var(--muted); text-transform:uppercase; min-width:110px; text-align:center; transition:all 0.3s;
+}
+.actor-label.label-active { color:var(--accent); border-color:var(--accent); background:rgba(79,142,247,0.07); }
+.notif-bubble {
+  position:absolute; top:-9px; right:-9px;
+  width:20px; height:20px; border-radius:50%;
+  background:var(--accent); color:var(--bg);
+  font-size:10px; font-weight:700;
+  display:flex; align-items:center; justify-content:center;
+  opacity:0; transform:scale(0);
+  transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1); z-index:10;
+}
+.notif-bubble.show { opacity:1; transform:scale(1); }
+
+/* TRACK */
+.track-wrap { position:relative; height:80px; display:flex; align-items:center; overflow:visible; }
+.packet { overflow:visible; }
+.track-line {
+  position:absolute; left:0; right:0; top:50%; height:1px;
+  background:var(--border); transform:translateY(-50%); transition:background 0.3s,box-shadow 0.3s;
+}
+.track-line.active { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+.packet {
+  position:absolute; width:13px; height:13px; border-radius:50%;
+  background:var(--accent); box-shadow:0 0 12px var(--accent),0 0 24px var(--accent);
+  top:50%; transform:translateY(-50%); opacity:0; z-index:20;
+}
+
+/* Payload label that rides above the packet dot */
+.payload-label {
+  position:absolute;
+  bottom:calc(50% + 12px);
+  left:50%; transform:translateX(-50%);
+  white-space:nowrap;
+  font-family:'DM Mono',monospace; font-size:10px; font-weight:500;
+  letter-spacing:0.05em;
+  color:var(--bg);
+  background:var(--accent);
+  padding:3px 8px;
+  border-radius:4px;
+  box-shadow:0 2px 10px var(--glow);
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 0.2s;
+}
+.payload-label::after {
+  content:'';
+  position:absolute;
+  top:100%; left:50%; transform:translateX(-50%);
+  border:4px solid transparent;
+  border-top-color:var(--accent);
+}
+.payload-label.visible { opacity:1; }
+
+/* Vertical payload label — appears to the right of the v-packet */
+.v-payload-label {
+  position:absolute;
+  left:calc(50% + 12px);
+  top:50%; transform:translateY(-50%);
+  white-space:nowrap;
+  font-family:'DM Mono',monospace; font-size:10px; font-weight:500;
+  letter-spacing:0.05em;
+  color:var(--bg);
+  background:var(--accent);
+  padding:3px 8px;
+  border-radius:4px;
+  box-shadow:0 2px 10px var(--glow);
+  pointer-events:none;
+  opacity:0;
+  transition:opacity 0.2s;
+}
+.v-payload-label.visible { opacity:1; }
+
+/* DB section */
+.db-actor-section { display:flex; flex-direction:column; align-items:center; }
+#vLine {
+  width:2px; height:54px; background:var(--border); margin:0 auto;
+  position:relative; transition:background 0.3s,box-shadow 0.3s;
+}
+.v-packet {
+  position:absolute; left:50%; transform:translateX(-50%);
+  width:11px; height:11px; border-radius:50%; top:0; opacity:0;
+}
+
+/* PROGRESS */
+.progress-wrap { margin-bottom:18px; display:flex; flex-direction:column; gap:10px; }
+.progress-bar-bg { height:3px; background:var(--surface2); border-radius:2px; overflow:hidden; }
+.progress-bar-fill { height:100%; background:var(--accent); border-radius:2px; transition:width 0.4s ease,background 0.3s; box-shadow:0 0 8px var(--accent); }
+.phase-dots { display:flex; gap:8px; align-items:center; justify-content:center; }
+.phase-dot {
+  width:27px; height:27px; border-radius:50%;
+  border:1px solid var(--border); background:var(--surface2);
+  display:flex; align-items:center; justify-content:center;
+  font-family:'DM Mono',monospace; font-size:11px; color:var(--muted);
+  cursor:pointer; transition:all 0.25s; flex-shrink:0;
+}
+.phase-dot:hover { border-color:rgba(255,255,255,0.2); color:var(--text); }
+.phase-dot.done    { background:rgba(79,142,247,0.1); border-color:var(--accent); color:var(--accent); }
+.phase-dot.current { background:var(--accent); border-color:var(--accent); color:var(--bg); box-shadow:0 0 12px var(--accent); transform:scale(1.15); font-weight:700; }
+.phase-connector { flex:1; height:1px; background:var(--border); transition:background 0.3s; }
+.phase-connector.done { background:var(--accent); box-shadow:0 0 4px var(--accent); }
+
+/* EXPLAIN PANEL */
+.explain-panel {
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:16px; padding:24px; margin-bottom:20px;
+  display:grid; grid-template-columns:1fr 1fr; gap:24px; min-height:220px;
+}
+.explain-left { display:flex; flex-direction:column; gap:10px; }
+.phase-num   { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:0.15em; color:var(--accent); text-transform:uppercase; }
+.phase-title { font-size:20px; font-weight:700; line-height:1.25; letter-spacing:-0.02em; }
+.phase-text  { font-size:14px; line-height:1.75; color:#a8afc8; }
+.phase-title, .phase-text { animation:fadeup 0.35s ease forwards; }
+@keyframes fadeup { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+/* DB WINDOW */
+.db-window {
+  background:var(--surface2); border:1px solid var(--border);
+  border-radius:10px; overflow:hidden;
+  display:flex; flex-direction:column;
+}
+.db-win-header {
+  display:flex; align-items:center; gap:8px;
+  padding:9px 14px; border-bottom:1px solid var(--border);
+  background:rgba(255,255,255,0.02); flex-shrink:0;
+}
+.db-win-dots { display:flex; gap:5px; }
+.db-win-dot  { width:8px; height:8px; border-radius:50%; }
+.dwd-r { background:#f75c5c; } .dwd-y { background:#f5a623; } .dwd-g { background:#36d9a0; }
+.db-win-title {
+  font-family:'DM Mono',monospace; font-size:11px;
+  color:var(--muted); letter-spacing:0.12em; flex:1; text-align:center;
+}
+.db-win-count {
+  font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); letter-spacing:0.08em;
+}
+.db-table { width:100%; border-collapse:collapse; }
+.db-thead  { background:rgba(255,255,255,0.03); }
+.db-th {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.12em;
+  color:var(--accent); padding:7px 12px; text-align:left;
+  border-bottom:1px solid var(--border); text-transform:uppercase;
+}
+.db-th:not(:last-child) { border-right:1px solid var(--border); }
+.db-td {
+  font-family:'DM Mono',monospace; font-size:11px; color:var(--text);
+  padding:8px 12px; border-bottom:1px solid var(--border);
+  transition:background 0.3s, color 0.3s, opacity 0.4s;
+  white-space:nowrap; overflow:hidden; max-width:130px; text-overflow:ellipsis;
+}
+.db-td:not(:last-child)  { border-right:1px solid var(--border); }
+.db-td.pk { color:var(--accent); font-weight:500; }
+.db-row { transition:opacity 0.4s, background 0.3s; }
+.db-row:last-child .db-td { border-bottom:none; }
+
+/* Row state classes */
+.db-row.state-normal   { }
+.db-row.state-idle     { opacity:0.28; }
+.db-row.state-inserting {
+  animation:rowInsert 0.55s cubic-bezier(0.22,1,0.36,1) forwards;
+}
+@keyframes rowInsert {
+  from { opacity:0; transform:translateY(-8px); background:rgba(79,142,247,0.28); }
+  to   { opacity:1; transform:translateY(0);    background:rgba(79,142,247,0.09); }
+}
+.db-row.state-inserted  { background:rgba(79,142,247,0.07); }
+.db-row.state-scanning  { animation:rowScan 0.7s ease-in-out infinite alternate; }
+@keyframes rowScan { from{background:rgba(54,217,160,0.04)} to{background:rgba(54,217,160,0.15)} }
+.db-row.state-selected  { background:rgba(54,217,160,0.09); }
+.db-row.state-target    { background:rgba(245,166,35,0.07); }
+.db-row.state-updating  { animation:rowUpdate 0.5s ease forwards; }
+@keyframes rowUpdate { 0%{background:rgba(245,166,35,0.4)} 100%{background:rgba(245,166,35,0.1)} }
+.db-row.state-updated   { background:rgba(245,166,35,0.07); }
+.db-row.state-targeted-delete { background:rgba(247,92,92,0.07); }
+.db-row.state-deleting  { animation:rowDelete 0.55s ease forwards; pointer-events:none; }
+@keyframes rowDelete {
+  0%   { opacity:1; transform:translateX(0);    background:rgba(247,92,92,0.28); }
+  60%  { opacity:0.3; transform:translateX(10px); }
+  100% { opacity:0;   transform:translateX(20px); }
+}
+
+.db-win-caption {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.1em;
+  color:var(--muted); text-align:center;
+  padding:8px 12px; border-top:1px solid var(--border); flex-shrink:0;
+  min-height:30px; transition:color 0.3s;
+}
+.db-win-caption.success { color:var(--select); }
+.db-win-caption.warn    { color:var(--delete); }
+.db-win-caption.accent  { color:var(--accent); }
+
+/* CONTROLS */
+.controls { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.ctrl-btn {
+  display:flex; align-items:center; gap:6px;
+  padding:9px 16px; background:var(--surface2);
+  border:1px solid var(--border); border-radius:8px;
+  color:var(--text); font-family:'Syne',sans-serif;
+  font-size:12px; font-weight:600; cursor:pointer; transition:all 0.2s;
+}
+.ctrl-btn:hover  { border-color:rgba(255,255,255,0.2); background:rgba(255,255,255,0.05); }
+.ctrl-btn:active { transform:scale(0.97); }
+.ctrl-btn.primary { background:rgba(79,142,247,0.12); border-color:rgba(79,142,247,0.4); color:var(--accent); }
+.ctrl-btn.primary:hover { background:rgba(79,142,247,0.2); }
+.speed-group {
+  display:flex; gap:3px; background:var(--surface2);
+  border:1px solid var(--border); border-radius:8px; padding:3px; margin-left:auto;
+}
+.speed-btn {
+  font-family:'DM Mono',monospace; font-size:11px; padding:5px 10px;
+  border-radius:5px; border:none; background:transparent; color:var(--muted); cursor:pointer; transition:all 0.2s;
+}
+.speed-btn.active { background:var(--accent); color:var(--bg); font-weight:700; }
+
+/* LEGEND */
+.legend {
+  display:flex; gap:18px; padding:14px 22px;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:12px; margin-top:18px; flex-wrap:wrap; align-items:center;
+}
+.legend-label { font-size:11px; font-family:'DM Mono',monospace; color:var(--muted); letter-spacing:0.1em; text-transform:uppercase; margin-right:6px; }
+.legend-item  { display:flex; align-items:center; gap:7px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+.legend-swatch { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+/* RESPONSIVE */
+@media(max-width:900px) {
+  .explain-panel { grid-template-columns:1fr; }
+  .main { padding:14px; }
+  .header,.scenario-bar { padding:12px 14px; }
+}
+@media(max-width:600px) {
+  .stage { grid-template-columns:1fr 36px 1fr; padding:14px 10px; }
+  .actor-card { padding:12px 8px; }
+  .actor-icon { font-size:20px; }
+  .phase-title { font-size:16px; }
+}
+
+/* NEW SCENARIO BUTTON ACTIVE STATES */
+.scenario-btn.active[data-s="one-many"]   { color:#a78bfa; background:rgba(167,139,250,0.1); border-color:rgba(167,139,250,0.4); box-shadow:0 0 20px rgba(167,139,250,0.15); }
+.scenario-btn.active[data-s="many-many"]  { color:#22d3ee; background:rgba(34,211,238,0.1);  border-color:rgba(34,211,238,0.4);  box-shadow:0 0 20px rgba(34,211,238,0.15); }
+.scenario-btn.active[data-s="fetch-join"] { color:#f472b6; background:rgba(244,114,182,0.1); border-color:rgba(244,114,182,0.4); box-shadow:0 0 20px rgba(244,114,182,0.15); }
+.scenario-sep { width:1px; background:var(--border); align-self:stretch; margin:0 4px; flex-shrink:0; }
+.stage[data-s="one-many"]::before   { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(167,139,250,0.04) 0%,transparent 70%); }
+.stage[data-s="many-many"]::before  { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(34,211,238,0.04) 0%,transparent 70%); }
+.stage[data-s="fetch-join"]::before { background:radial-gradient(ellipse 60% 50% at 50% 50%,rgba(244,114,182,0.04) 0%,transparent 70%); }
+
+/* EXTRA ROW STATES for relation views */
+.db-row.state-glow { background:var(--glow) !important; }
+.db-row.state-dim  { opacity:0.13 !important; }
+.db-td.fk-hl       { color:#a78bfa; font-weight:500; }
+
+/* RELATION VIEW LAYOUT inside db-window */
+#dbRelView { display:none; flex-direction:column; flex:1; min-height:0; }
+.rv-win-hdr {
+  display:flex; align-items:center; gap:8px; padding:9px 14px;
+  border-bottom:1px solid var(--border); background:rgba(255,255,255,0.02); flex-shrink:0;
+}
+.rv-tables-row { display:flex; gap:0; padding:10px 10px 0; flex:1; align-items:flex-start; min-height:0; overflow:hidden; }
+.rv-block { flex:1; min-width:0; display:flex; flex-direction:column; min-height:0; }
+.rv-label {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.1em;
+  text-transform:uppercase; margin-bottom:6px; display:block;
+  padding:3px 6px; border-radius:3px; background:rgba(255,255,255,0.03); flex-shrink:0;
+}
+.rv-scroll { overflow-y:auto; flex:1; min-height:0; }
+.rv-conn { width:26px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:center; padding-top:32px; gap:3px; }
+.rv-conn-arrow { color:var(--accent); font-size:13px; line-height:1; }
+.rv-conn-tag { font-family:'DM Mono',monospace; font-size:7px; letter-spacing:0.06em; color:var(--accent); border:1px solid var(--accent); border-radius:2px; padding:1px 3px; text-transform:uppercase; }
+.rv-tbl .db-th { font-size:9px; padding:5px 7px; }
+.rv-tbl .db-td { font-size:10px; padding:5px 7px; }
+/* Merged result */
+.rv-result-area { border-top:1px solid var(--border); flex-shrink:0; max-height:155px; overflow-y:auto; }
+.rv-result-hdr { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.1em; color:var(--accent); padding:6px 11px; border-bottom:1px solid var(--border); background:rgba(255,255,255,0.02); text-transform:uppercase; position:sticky; top:0; }
+.rv-result-cols { display:grid; grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 36px; font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.08em; padding:5px 11px; border-bottom:1px solid var(--border); gap:6px; color:var(--muted); text-transform:uppercase; background:rgba(255,255,255,0.02); }
+.rv-result-row { display:grid; grid-template-columns:32px minmax(0,1fr) minmax(0,1fr) 36px; font-family:'DM Mono',monospace; font-size:10px; padding:6px 11px; border-bottom:1px solid rgba(255,255,255,0.04); gap:6px; animation:fadeup 0.3s ease forwards; align-items:center; }
+.rv-result-row:last-child { border-bottom:none; }
+.rv-result-row span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.rv-empty { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); text-align:center; padding:14px; letter-spacing:0.06em; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <span class="week-badge">WEEK 3</span>
+  <span class="header-title">How Databases Work</span>
+  <div class="live-pill"><span class="live-dot"></span>INTERACTIVE</div>
+</header>
+
+<div class="scenario-bar">
+  <button class="scenario-btn active" data-s="insert" onclick="selectScenario('insert')">INSERT</button>
+  <button class="scenario-btn"        data-s="select" onclick="selectScenario('select')">SELECT</button>
+  <button class="scenario-btn"        data-s="update" onclick="selectScenario('update')">UPDATE</button>
+  <button class="scenario-btn"        data-s="delete" onclick="selectScenario('delete')">DELETE</button>
+  <div class="scenario-sep"></div>
+  <button class="scenario-btn" data-s="one-many"   onclick="selectScenario('one-many')">ONE → MANY</button>
+  <button class="scenario-btn" data-s="many-many"  onclick="selectScenario('many-many')">MANY ↔ MANY</button>
+  <button class="scenario-btn" data-s="fetch-join" onclick="selectScenario('fetch-join')">FETCH + JOIN</button>
+</div>
+
+<div class="main">
+
+  <div class="stage" id="stage" data-s="insert">
+
+    <!-- LEFT: App -->
+    <div class="actor-wrap">
+      <div class="actor-card" id="cardApp">
+        <div class="notif-bubble" id="notifApp">✓</div>
+        <div class="actor-icon">🖥️</div>
+        <div class="actor-name">Your App</div>
+        <div class="actor-role">The Client</div>
+        <div class="actor-status">
+          <span class="status-dot" id="dotApp"></span>
+          <span id="labelApp">IDLE</span>
+        </div>
+      </div>
+      <div class="actor-label" id="actorLabelApp">—</div>
+    </div>
+
+    <!-- BIDIRECTIONAL TRACK -->
+    <div class="track-wrap">
+      <div class="track-line" id="lineAS"></div>
+      <div class="packet" id="packetAS" style="left:0">
+        <div class="payload-label" id="payloadAS"></div>
+      </div>
+      <div class="packet" id="packetSA" style="right:0">
+        <div class="payload-label" id="payloadSA"></div>
+      </div>
+    </div>
+
+    <!-- MIDDLE: Server + DB -->
+    <div class="db-actor-section">
+      <div class="actor-wrap">
+        <div class="actor-card" id="cardServer">
+          <div class="notif-bubble" id="notifServer">!</div>
+          <div class="actor-icon">⚙️</div>
+          <div class="actor-name">The Server</div>
+          <div class="actor-role">Backend Logic</div>
+          <div class="actor-status">
+            <span class="status-dot" id="dotServer"></span>
+            <span id="labelServer">IDLE</span>
+          </div>
+        </div>
+        <div class="actor-label" id="actorLabelServer">—</div>
+      </div>
+      <div id="vLine">
+        <div class="v-packet" id="packetV"></div>
+        <div class="v-payload-label" id="payloadV"></div>
+      </div>
+      <div class="actor-wrap">
+        <div class="actor-card" id="cardDB">
+          <div class="notif-bubble" id="notifDB">↯</div>
+          <div class="actor-icon">🗄️</div>
+          <div class="actor-name">Database</div>
+          <div class="actor-role">Permanent Storage</div>
+          <div class="actor-status">
+            <span class="status-dot" id="dotDB"></span>
+            <span id="labelDB">IDLE</span>
+          </div>
+        </div>
+        <div class="actor-label" id="actorLabelDB">—</div>
+      </div>
+    </div>
+
+  </div><!-- /stage -->
+
+  <!-- PROGRESS -->
+  <div class="progress-wrap">
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressFill" style="width:16.66%"></div>
+    </div>
+    <div class="phase-dots" id="phaseDots"></div>
+  </div>
+
+  <!-- EXPLAIN PANEL -->
+  <div class="explain-panel">
+    <div class="explain-left">
+      <div class="phase-num"   id="phaseNum">PHASE 1 / 6</div>
+      <div class="phase-title" id="phaseTitle">—</div>
+      <div class="phase-text"  id="phaseText"></div>
+    </div>
+
+    <!-- DATABASE WINDOW -->
+    <div class="db-window" style="display:flex;flex-direction:column;">
+      <!-- Single table view — CRUD scenarios -->
+      <div id="dbSingleView" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="db-win-header">
+          <div class="db-win-dots">
+            <div class="db-win-dot dwd-r"></div>
+            <div class="db-win-dot dwd-y"></div>
+            <div class="db-win-dot dwd-g"></div>
+          </div>
+          <span class="db-win-title">TABLE: users</span>
+          <span class="db-win-count" id="dbWinCount">— rows</span>
+        </div>
+        <table class="db-table">
+          <thead class="db-thead">
+            <tr>
+              <th class="db-th">id</th>
+              <th class="db-th">name</th>
+              <th class="db-th">email</th>
+            </tr>
+          </thead>
+          <tbody id="dbTableBody"></tbody>
+        </table>
+        <div class="db-win-caption" id="dbCaption">users table</div>
+      </div>
+      <!-- Relation view — relation scenarios (filled by JS) -->
+      <div id="dbRelView"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS -->
+  <div class="controls">
+    <button class="ctrl-btn" onclick="restart()">↺ Restart</button>
+    <button class="ctrl-btn" onclick="stepBack()">◀ Step Back</button>
+    <button class="ctrl-btn primary" id="playBtn" onclick="togglePlay()">
+      <span id="playIcon">⏸</span>&nbsp;<span id="playLabel">Pause</span>
+    </button>
+    <button class="ctrl-btn" onclick="stepForward()">Step Forward ▶</button>
+    <div class="speed-group">
+      <button class="speed-btn"        onclick="setSpeed(0.5)">0.5×</button>
+      <button class="speed-btn active" onclick="setSpeed(1)">1×</button>
+      <button class="speed-btn"        onclick="setSpeed(2)">2×</button>
+    </div>
+  </div>
+
+  <div class="legend">
+    <span class="legend-label">Legend:</span>
+    <div class="legend-item"><span class="legend-swatch" style="background:#4f8ef7;box-shadow:0 0 6px #4f8ef7"></span>INSERT — Add Row</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:#36d9a0;box-shadow:0 0 6px #36d9a0"></span>SELECT — Read Data</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:#f5a623;box-shadow:0 0 6px #f5a623"></span>UPDATE — Modify Row</div>
+    <div class="legend-item"><span class="legend-swatch" style="background:#f75c5c;box-shadow:0 0 6px #f75c5c"></span>DELETE — Remove Row</div>
+    <div class="legend-item" style="margin-left:auto;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">GLOW = Active · PACKET = Data in transit</div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+const BASE = [
+  { id:1, name:'Ali Hassan',  email:'ali@email.com'  },
+  { id:4, name:'Nour Rashid', email:'nour@email.com' }
+];
+const SARA  = { id:7, name:'Sara Ahmed',    email:'sara@email.com' };
+const SARAV = { id:7, name:'Sara M. Ahmed', email:'sara@email.com' };
+
+// Each phase has: title, text, anim, actorLabel, table
+// table: { rows:[{id,name,email,state}], caption, captionClass }
+// state drives CSS: normal|idle|inserting|inserted|scanning|selected|target|updating|updated|targeted-delete|deleting
+
+const SCENARIOS = {
+  insert: {
+    color:'#4f8ef7', glow:'rgba(79,142,247,0.35)',
+    phases:[
+      {
+        title:'You fill in a form',
+        text:'You type your name and email into a sign-up form and hit Submit. Your app holds this data in memory — but it disappears the moment you close the tab unless it gets saved somewhere permanently. That somewhere is the database.',
+        anim:'glow-left', payload:null, actorLabel:{app:'FORM SUBMITTED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'}], caption:'users table — Sara not in here yet', captionClass:'' }
+      },
+      {
+        title:'App sends the data to the server',
+        text:'The app packages the form data and sends it to the server as a request. Think of it as handing a filled-in form to a filing clerk and asking them to add it to the records.',
+        anim:'packet-right', payload:'{ name: "Sara Ahmed", email: "sara@email.com" }', actorLabel:{app:'SENDING...',server:'RECEIVING',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'}], caption:'Waiting for server to process...', captionClass:'' }
+      },
+      {
+        title:'Server validates and prepares',
+        text:'The server checks the data — is the email correctly formatted? Are all required fields filled? Once checks pass, it prepares a save command and passes it down to the database.',
+        anim:'glow-middle', payload:'save → name: "Sara Ahmed", email: "sara@email.com"', actorLabel:{app:'—',server:'VALIDATING',db:'WAITING'},
+        table:{ rows:[{...BASE[0],state:'idle'},{...BASE[1],state:'idle'}], caption:'Database waiting for the save command...', captionClass:'' }
+      },
+      {
+        title:'Database adds a new row',
+        text:'The database receives the save command and creates a brand-new row inside the users table. It automatically assigns a unique ID — like 7 — that will identify Sara\'s record forever. No two rows can share this ID.',
+        anim:'glow-db', payload:'id: 7, name: "Sara Ahmed", email: "sara@email.com"', actorLabel:{app:'—',server:'—',db:'ROW CREATED'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'inserting'}], caption:'New row added! id = 7 auto-assigned ✓', captionClass:'success' }
+      },
+      {
+        title:'Database confirms the save',
+        text:'The database tells the server the row was saved and returns the new record — including the auto-assigned ID. The server passes this confirmation back to the app.',
+        anim:'packet-left', payload:'201 Created → id: 7, name: "Sara Ahmed"', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'201 CREATED'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'inserted'}], caption:'201 Created — row confirmed ✓', captionClass:'success' }
+      },
+      {
+        title:'App confirms: data is saved!',
+        text:'The app receives the response and shows a success message. Sara\'s data now lives permanently in the database — it survives page refreshes, browser closes, and server restarts. That is the power of persistence.',
+        anim:'glow-left-success', payload:null, actorLabel:{app:'DATA PERSISTED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'3 rows now stored permanently ✓', captionClass:'success' }
+      }
+    ]
+  },
+  select: {
+    color:'#36d9a0', glow:'rgba(54,217,160,0.35)',
+    phases:[
+      {
+        title:'You open a page that needs data',
+        text:'You navigate to the Users page. The app doesn\'t store the list of users in the frontend — it fetches it fresh from the database every time. This ensures you always see the latest, up-to-date information.',
+        anim:'glow-left', payload:null, actorLabel:{app:'PAGE LOADED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'users table — 3 rows stored', captionClass:'' }
+      },
+      {
+        title:'App asks the server for all users',
+        text:'The app sends a request to the server asking for all users. Think of walking into a library and asking: "Can I see all the records you have?" No data is being changed — you are only reading.',
+        anim:'packet-right', payload:'GET /api/users — give me all users', actorLabel:{app:'REQUESTING...',server:'RECEIVING',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'Request on its way to the server...', captionClass:'' }
+      },
+      {
+        title:'Server builds a read command',
+        text:'The server receives the request and builds a read command for the database — telling it which table to read and which columns to return. It then sends this down to the database.',
+        anim:'glow-middle', payload:'read all rows from users table', actorLabel:{app:'—',server:'READ COMMAND',db:'WAITING'},
+        table:{ rows:[{...BASE[0],state:'idle'},{...BASE[1],state:'idle'},{...SARA,state:'idle'}], caption:'Database about to scan the table...', captionClass:'' }
+      },
+      {
+        title:'Database scans and reads every row',
+        text:'The database scans the users table and collects every row. Each row is a record — a person. Each column is a field — their name, email, ID. It packages all rows into a list to send back.',
+        anim:'glow-db', payload:'Ali Hassan, Nour Rashid, Sara Ahmed — 3 rows', actorLabel:{app:'—',server:'—',db:'ROWS FETCHED'},
+        table:{ rows:[{...BASE[0],state:'scanning'},{...BASE[1],state:'scanning'},{...SARA,state:'scanning'}], caption:'Reading all rows... 3 found ✓', captionClass:'success' }
+      },
+      {
+        title:'Database sends the data back',
+        text:'The database sends all rows back to the server. The server converts this into a list of objects and sends it back to the app. Each object in the list represents one row from the table.',
+        anim:'packet-left', payload:'200 OK → [Ali Hassan, Nour Rashid, Sara Ahmed]', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'200 OK'},
+        table:{ rows:[{...BASE[0],state:'selected'},{...BASE[1],state:'selected'},{...SARA,state:'selected'}], caption:'200 OK — 3 rows returned to the app ✓', captionClass:'success' }
+      },
+      {
+        title:'App renders the list on screen',
+        text:'The app receives the list and loops through it, displaying each user. What you see on any webpage is almost always data that was fetched from a database moments before. Reading data is the most common database operation.',
+        anim:'glow-left-success', payload:null, actorLabel:{app:'DATA DISPLAYED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'All 3 users displayed in the app ✓', captionClass:'success' }
+      }
+    ]
+  },
+  update: {
+    color:'#f5a623', glow:'rgba(245,166,35,0.35)',
+    phases:[
+      {
+        title:'You edit an existing record',
+        text:'You click "Edit" on Sara\'s profile and change her name. The app knows exactly which row to update because it stored Sara\'s ID when the page loaded. That ID is how the database finds the exact row to change.',
+        anim:'glow-left', payload:null, actorLabel:{app:'EDIT STARTED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'Current name: Sara Ahmed (row id=7)', captionClass:'' }
+      },
+      {
+        title:'App sends the update to the server',
+        text:'The app sends a request to the server including Sara\'s ID and the new name. The ID is critical — without it, the server would not know which of many rows to change.',
+        anim:'packet-right', payload:'{ id: 7, name: "Sara M. Ahmed" }', actorLabel:{app:'SENDING...',server:'RECEIVING',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'target'}], caption:'Targeting row id=7 for update...', captionClass:'' }
+      },
+      {
+        title:'Server confirms the row exists',
+        text:'The server verifies that row id=7 actually exists before doing anything. If not found, it stops and returns a "not found" error. If found, it builds an update command targeting that exact row by ID.',
+        anim:'glow-middle', payload:'update id=7 → set name = "Sara M. Ahmed"', actorLabel:{app:'—',server:'FOUND id=7',db:'WAITING'},
+        table:{ rows:[{...BASE[0],state:'idle'},{...BASE[1],state:'idle'},{...SARA,state:'target'}], caption:'Row id=7 confirmed — preparing update', captionClass:'' }
+      },
+      {
+        title:'Database modifies the row',
+        text:'The database locates row id=7 and overwrites the old name with the new one. The change is instant because IDs are indexed — the database jumps straight to the right row. The old value is gone.',
+        anim:'glow-db', payload:'id: 7, name: "Sara M. Ahmed", email: "sara@email.com"', actorLabel:{app:'—',server:'—',db:'ROW UPDATED'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARAV,state:'updating'}], caption:'Row id=7 modified! Name changed ✓', captionClass:'success' }
+      },
+      {
+        title:'Database confirms the change',
+        text:'The database returns the updated row to the server, which forwards it to the app. The UI can immediately show the new value without re-fetching all the data.',
+        anim:'packet-left', payload:'200 OK → id: 7, name: "Sara M. Ahmed"', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'200 OK'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARAV,state:'updated'}], caption:'200 OK — updated row confirmed ✓', captionClass:'success' }
+      },
+      {
+        title:'App shows the new value',
+        text:'The app replaces the old name with the new one on screen. The database is the single source of truth — the update is permanent and anyone viewing the same page will also see the new name.',
+        anim:'glow-left-success', payload:null, actorLabel:{app:'UPDATE DONE',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARAV,state:'normal'}], caption:'"Sara M. Ahmed" — saved permanently ✓', captionClass:'success' }
+      }
+    ]
+  },
+  delete: {
+    color:'#f75c5c', glow:'rgba(247,92,92,0.35)',
+    phases:[
+      {
+        title:'You click Delete on a record',
+        text:'You click "Delete" on Sara\'s row and a confirmation dialog appears — "Are you sure?" Good apps always ask before deleting because DELETE is permanent. Once a row is removed from the database, it cannot be recovered without a backup.',
+        anim:'glow-left', payload:null, actorLabel:{app:'DELETE REQUESTED',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'normal'}], caption:'Row id=7 exists — waiting for confirmation', captionClass:'' }
+      },
+      {
+        title:'App sends the delete request',
+        text:'The app sends a delete request with only Sara\'s ID. There is no data to include — just the ID of the row to remove. The ID alone is all the server needs to find the exact record.',
+        anim:'packet-right', payload:'DELETE user where id = 7', actorLabel:{app:'SENDING...',server:'RECEIVING',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'targeted-delete'}], caption:'Targeting row id=7 for deletion...', captionClass:'warn' }
+      },
+      {
+        title:'Server checks permissions',
+        text:'Before deleting, the server checks two things: does this row exist, and is the person making this request allowed to delete it? Only the account owner or an admin can delete a record.',
+        anim:'glow-middle', payload:'remove id=7 (Sara Ahmed) — authorised', actorLabel:{app:'—',server:'AUTH CHECKED',db:'WAITING'},
+        table:{ rows:[{...BASE[0],state:'idle'},{...BASE[1],state:'idle'},{...SARA,state:'targeted-delete'}], caption:'Checking authorisation for id=7...', captionClass:'warn' }
+      },
+      {
+        title:'Database removes the row',
+        text:'The database finds row id=7 and permanently removes it. Any related records in other tables — like posts or orders belonging to Sara — may also be removed automatically through cascade deletion.',
+        anim:'glow-db', payload:'row id=7 (Sara Ahmed) permanently removed', actorLabel:{app:'—',server:'—',db:'ROW DELETED'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'},{...SARA,state:'deleting'}], caption:'Row id=7 permanently removed', captionClass:'warn', removeId:7 }
+      },
+      {
+        title:'Database replies: nothing to return',
+        text:'The database confirms the deletion with a "204 No Content" response. This means "done — and there is nothing to send back." Since the row no longer exists, the response body is empty — completely normal for a successful delete.',
+        anim:'packet-left', payload:'204 No Content — nothing to return', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'204 NO CONTENT'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'}], caption:'204 No Content — row is gone', captionClass:'' }
+      },
+      {
+        title:'App removes the item from screen',
+        text:'The app receives the 204 and removes the row from the UI instantly. The database no longer has any trace of Sara\'s record. Many apps use "soft delete" — marking a row as deleted rather than truly removing it, so it can be recovered.',
+        anim:'glow-left-success', payload:null, actorLabel:{app:'RECORD GONE',server:'—',db:'—'},
+        table:{ rows:[{...BASE[0],state:'normal'},{...BASE[1],state:'normal'}], caption:'2 rows remain — id=7 gone forever', captionClass:'' }
+      }
+    ]
+  }
+};
+
+// ─── STATE ─────────────────────────────────────────────────────────────────────
+let currentScenario = 'insert';
+let currentPhase    = 0;
+let isPlaying       = true;
+let playTimer       = null;
+let speed           = 1;
+
+// ─── BOOTSTRAP ────────────────────────────────────────────────────────────────
+function init() {
+  buildPhaseDots();
+  applyColors();
+  renderPhase(0);
+  startPlay();
+}
+
+function selectScenario(s) {
+  currentScenario = s; currentPhase = 0;
+  stopPlay();
+  document.querySelectorAll('.scenario-btn').forEach(b => b.classList.toggle('active', b.dataset.s === s));
+  document.getElementById('stage').dataset.s = s;
+  applyColors(); resetActors(); buildPhaseDots(); renderPhase(0);
+  isPlaying = true; updatePlayBtn(); startPlay();
+}
+
+function applyColors() {
+  const sc = SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario];
+  document.documentElement.style.setProperty('--accent', sc.color);
+  document.documentElement.style.setProperty('--glow',   sc.glow);
+}
+
+// ─── DOTS ─────────────────────────────────────────────────────────────────────
+function buildPhaseDots() {
+  const c = document.getElementById('phaseDots');
+  c.innerHTML = '';
+  for (let i = 0; i < 6; i++) {
+    if (i > 0) {
+      const cn = document.createElement('div');
+      cn.className = 'phase-connector'; cn.id = `conn${i}`; c.appendChild(cn);
+    }
+    const d = document.createElement('div');
+    d.className = 'phase-dot'; d.textContent = i+1; d.id = `dot${i}`;
+    d.onclick = () => jumpTo(i); c.appendChild(d);
+  }
+  updateDots();
+}
+
+function updateDots() {
+  for (let i = 0; i < 6; i++) {
+    const d = document.getElementById(`dot${i}`);
+    if (d) d.className = 'phase-dot' + (i < currentPhase ? ' done' : '') + (i === currentPhase ? ' current' : '');
+  }
+  for (let i = 1; i < 6; i++) {
+    const c = document.getElementById(`conn${i}`);
+    if (c) c.className = 'phase-connector' + (i <= currentPhase ? ' done' : '');
+  }
+  document.getElementById('progressFill').style.width = `${((currentPhase+1)/6)*100}%`;
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function renderPhase(idx) {
+  currentPhase = idx;
+  updateDots();
+  const sc = SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario];
+  const ph = sc.phases[idx];
+
+  // Re-trigger animation on text
+  ['phaseTitle','phaseText'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  });
+  document.getElementById('phaseNum').textContent   = `PHASE ${idx+1} / 6`;
+  document.getElementById('phaseTitle').textContent = ph.title;
+  document.getElementById('phaseText').textContent  = ph.text;
+
+  if (ph.relView) renderRelView(ph.relView);
+  else            renderTable(ph.table);
+
+  resetActors();
+  setActorLabels(ph.actorLabel);
+  runAnimation(ph.anim, ph.payload);
+}
+
+// ─── TABLE ────────────────────────────────────────────────────────────────────
+function renderTable(ts) {
+  document.getElementById('dbSingleView').style.display = '';
+  document.getElementById('dbRelView').style.display = 'none';
+
+  const tbody   = document.getElementById('dbTableBody');
+  const caption = document.getElementById('dbCaption');
+  const countEl = document.getElementById('dbWinCount');
+
+  const visible = ts.rows.filter(r => r.state !== 'deleting').length;
+  countEl.textContent = `${visible} row${visible !== 1 ? 's' : ''}`;
+  caption.textContent = ts.caption;
+  caption.className   = 'db-win-caption' + (ts.captionClass ? ` ${ts.captionClass}` : '');
+
+  tbody.innerHTML = '';
+  ts.rows.forEach(row => {
+    const tr = document.createElement('tr');
+    tr.className = `db-row state-${row.state}`;
+    tr.id = `dbrow-${row.id}`;
+
+    const tdId    = document.createElement('td'); tdId.className = 'db-td pk';     tdId.textContent    = row.id;
+    const tdName  = document.createElement('td'); tdName.className = 'db-td';      tdName.textContent  = row.name;
+    const tdEmail = document.createElement('td'); tdEmail.className = 'db-td';     tdEmail.textContent = row.email;
+
+    tr.appendChild(tdId); tr.appendChild(tdName); tr.appendChild(tdEmail);
+    tbody.appendChild(tr);
+
+    if (row.state === 'deleting') {
+      setTimeout(() => {
+        if (tr.parentNode) tr.parentNode.removeChild(tr);
+        const rem = tbody.querySelectorAll('tr').length;
+        countEl.textContent = `${rem} row${rem !== 1 ? 's' : ''}`;
+      }, 600);
+    }
+  });
+}
+
+// ─── ACTORS ───────────────────────────────────────────────────────────────────
+function resetActors() {
+  ['cardApp','cardServer','cardDB'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('glow-active','glow-success','scanning','rippling');
+  });
+  ['dotApp','dotServer','dotDB'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('active'); });
+  ['labelApp','labelServer','labelDB'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = 'IDLE'; });
+  ['actorLabelApp','actorLabelServer','actorLabelDB'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = '—'; el.classList.remove('label-active'); }
+  });
+  ['notifApp','notifServer','notifDB'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.remove('show'); });
+  const la = document.getElementById('lineAS');
+  if (la) { la.classList.remove('active'); la.style.background=''; la.style.boxShadow=''; }
+  const vl = document.getElementById('vLine');
+  if (vl) { vl.style.background='var(--border)'; vl.style.boxShadow='none'; }
+  ['packetAS','packetSA','packetV'].forEach(hidePacket);
+  // Reset payload labels
+  ['payloadAS','payloadSA'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.textContent = ''; el.classList.remove('visible'); }
+  });
+  const pv = document.getElementById('payloadV');
+  if (pv) { pv.textContent = ''; pv.classList.remove('visible'); }
+}
+
+function setActorLabels(lbl) {
+  const map = {app:'App', server:'Server', db:'DB'};
+  Object.entries(lbl).forEach(([k,v]) => {
+    if (v === '—') return;
+    const le = document.getElementById(`actorLabel${map[k]}`);
+    const se = document.getElementById(`label${map[k]}`);
+    const de = document.getElementById(`dot${map[k]}`);
+    if (le) { le.textContent = v; le.classList.add('label-active'); }
+    if (se)   se.textContent = v;
+    if (de)   de.classList.add('active');
+  });
+}
+
+function glowActor(id, success) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add(success ? 'glow-success' : 'glow-active', 'rippling');
+  setTimeout(() => el.classList.remove('rippling'), 800);
+}
+
+function showNotif(id) { const el = document.getElementById(id); if (el) el.classList.add('show'); }
+
+function hidePacket(id) {
+  const el = document.getElementById(id);
+  if (el) { el.style.transition='none'; el.style.opacity='0'; }
+}
+
+function activateVLine() {
+  const vl = document.getElementById('vLine');
+  const c  = (SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario]).color;
+  if (vl) { vl.style.background = c; vl.style.boxShadow = `0 0 8px ${c}`; }
+}
+
+function movePacketH(id, fromLeft, dur, cb, labelText) {
+  const el   = document.getElementById(id);
+  const wrap = document.querySelector('.track-wrap');
+  const w    = wrap ? wrap.offsetWidth : 100;
+  const col  = (SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario]).color;
+
+  // Set up payload label
+  const labelEl = el.querySelector('.payload-label');
+  if (labelEl && labelText) {
+    labelEl.textContent = labelText;
+    labelEl.style.background = col;
+    // Arrow caret color
+    labelEl.style.setProperty('--accent', col);
+    // Flip label below packet when traveling right-to-left so it stays readable
+    if (!fromLeft) {
+      labelEl.style.bottom = 'auto';
+      labelEl.style.top = 'calc(100% + 8px)';
+      labelEl.style.setProperty('border-top-color', 'transparent');
+    } else {
+      labelEl.style.top = 'auto';
+      labelEl.style.bottom = 'calc(100% + 8px)';
+    }
+    labelEl.classList.add('visible');
+  }
+
+  el.style.cssText = `transition:none;opacity:1;background:${col};box-shadow:0 0 12px ${col},0 0 24px ${col};top:50%;transform:translateY(-50%);position:absolute;width:13px;height:13px;border-radius:50%;z-index:20;`;
+  if (fromLeft) { el.style.left='0px'; el.style.right='auto'; }
+  else          { el.style.right='0px'; el.style.left='auto'; }
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.transition = `${fromLeft?'left':'right'} ${dur}ms ease`;
+    el.style[fromLeft?'left':'right'] = `${w-13}px`;
+    setTimeout(() => {
+      if (labelEl) labelEl.classList.remove('visible');
+      hidePacket(id);
+      if (cb) cb();
+    }, dur);
+  }));
+}
+
+function movePacketV(id, fromTop, dur, cb, labelText) {
+  const el  = document.getElementById(id);
+  const vl  = document.getElementById('vLine');
+  const h   = vl ? vl.offsetHeight : 54;
+  const col = (SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario]).color;
+
+  // Show vertical payload label
+  const labelEl = document.getElementById('payloadV');
+  if (labelEl && labelText) {
+    labelEl.textContent = labelText;
+    labelEl.style.background = col;
+    labelEl.classList.add('visible');
+  }
+
+  el.style.cssText = `transition:none;opacity:1;background:${col};box-shadow:0 0 10px ${col};left:50%;transform:translateX(-50%);position:absolute;width:11px;height:11px;border-radius:50%;`;
+  el.style.top = fromTop ? '0px' : `${h-11}px`;
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.transition = `top ${dur}ms ease`;
+    el.style.top = fromTop ? `${h-11}px` : '0px';
+    setTimeout(() => {
+      if (labelEl) labelEl.classList.remove('visible');
+      hidePacket(id);
+      if (cb) cb();
+    }, dur);
+  }));
+}
+
+// ─── ANIMATION ────────────────────────────────────────────────────────────────
+function runAnimation(type, payload) {
+  const dur  = Math.round(1400 / speed);
+  const la   = document.getElementById('lineAS');
+  const col  = (SCENARIOS[currentScenario] || REL_SCENARIOS[currentScenario]).color;
+
+  switch (type) {
+    case 'glow-left':
+      glowActor('cardApp'); break;
+
+    case 'packet-right':
+      glowActor('cardApp');
+      if (la) { la.classList.add('active'); la.style.background=col; la.style.boxShadow=`0 0 8px ${col}`; }
+      setTimeout(() => movePacketH('packetAS', true, dur*1.5, () => {
+        glowActor('cardServer');
+        document.getElementById('cardServer').classList.add('scanning');
+      }, payload), 100);
+      break;
+
+    case 'glow-middle':
+      document.getElementById('cardServer').classList.add('scanning');
+      glowActor('cardServer');
+      activateVLine();
+      // Show the down-payload on the vertical line while server processes
+      if (payload) {
+        setTimeout(() => movePacketV('packetV', true, dur, () => {}, payload), 200);
+      }
+      break;
+
+    case 'glow-db':
+      activateVLine();
+      setTimeout(() => movePacketV('packetV', true, dur, () => {
+        glowActor('cardDB'); showNotif('notifDB');
+        // After DB receives, bounce back the response payload upward
+        if (payload) {
+          setTimeout(() => movePacketV('packetV', false, dur, () => {}, payload), 300);
+        }
+      }), 100);
+      break;
+
+    case 'packet-left':
+      glowActor('cardDB');
+      activateVLine();
+      setTimeout(() => movePacketV('packetV', false, dur, () => {
+        glowActor('cardServer');
+        if (la) { la.classList.add('active'); la.style.background=col; la.style.boxShadow=`0 0 8px ${col}`; }
+        setTimeout(() => movePacketH('packetSA', false, dur*1.5, () => {
+          glowActor('cardApp');
+        }, payload), 150);
+      }), 100);
+      break;
+
+    case 'glow-left-success':
+      glowActor('cardApp', true); showNotif('notifApp'); break;
+  }
+}
+
+// ─── PLAYBACK ─────────────────────────────────────────────────────────────────
+function startPlay() {
+  stopPlay();
+  playTimer = setInterval(() => {
+    if (currentPhase < 5) renderPhase(currentPhase+1);
+    else { stopPlay(); isPlaying=false; updatePlayBtn(); }
+  }, Math.round(5500/speed));
+}
+function stopPlay() { if (playTimer) { clearInterval(playTimer); playTimer=null; } }
+
+function togglePlay() {
+  isPlaying = !isPlaying; updatePlayBtn();
+  if (isPlaying) { if (currentPhase >= 5) { currentPhase=0; renderPhase(0); } startPlay(); }
+  else stopPlay();
+}
+function updatePlayBtn() {
+  document.getElementById('playIcon').textContent  = isPlaying ? '⏸' : '▶';
+  document.getElementById('playLabel').textContent = isPlaying ? 'Pause' : 'Play';
+}
+function restart()     { stopPlay(); currentPhase=0; isPlaying=true; updatePlayBtn(); resetActors(); renderPhase(0); startPlay(); }
+function stepForward() { stopPlay(); isPlaying=false; updatePlayBtn(); if (currentPhase<5) renderPhase(currentPhase+1); }
+function stepBack()    { stopPlay(); isPlaying=false; updatePlayBtn(); if (currentPhase>0) renderPhase(currentPhase-1); }
+function jumpTo(i)     { stopPlay(); isPlaying=false; updatePlayBtn(); renderPhase(i); }
+function setSpeed(s) {
+  speed = s;
+  document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', parseFloat(b.textContent)===s));
+  if (isPlaying) { stopPlay(); startPlay(); }
+}
+
+window.addEventListener('DOMContentLoaded', init);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// RELATION SCENARIOS — data
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const RU     = [{id:1,name:'Ali Hassan',email:'ali@email.com'},{id:4,name:'Nour Rashid',email:'nour@email.com'},{id:7,name:'Sara Ahmed',email:'sara@email.com'}];
+const RPOSTS = [{id:1,uid:1,title:'Hello World'},{id:2,uid:1,title:'My second post'},{id:3,uid:4,title:'Tips for beginners'},{id:4,uid:7,title:'Starting my journey'},{id:5,uid:7,title:'Week 3 recap'}];
+const RSTUD  = [{id:1,name:'Ali Hassan'},{id:4,name:'Nour Rashid'},{id:7,name:'Sara Ahmed'}];
+const RCOUR  = [{id:101,title:'Web Dev'},{id:102,title:'UI Design'},{id:103,title:'Databases'}];
+const RENR   = [{sid:1,cid:101},{sid:1,cid:103},{sid:4,cid:101},{sid:4,cid:102},{sid:7,cid:101},{sid:7,cid:102},{sid:7,cid:103}];
+const RMERGED= [{pid:1,title:'Hello World',author:'Ali Hassan',uid:1},{pid:2,title:'My second post',author:'Ali Hassan',uid:1},{pid:3,title:'Tips for beginners',author:'Nour Rashid',uid:4},{pid:4,title:'Starting my journey',author:'Sara Ahmed',uid:7},{pid:5,title:'Week 3 recap',author:'Sara Ahmed',uid:7}];
+
+// State shorthand: n=normal  i=idle  g=glow  d=dim
+const ST = {n:'normal',i:'idle',g:'glow',d:'dim'};
+
+const REL_SCENARIOS = {
+  'one-many': {
+    color:'#a78bfa', glow:'rgba(167,139,250,0.30)',
+    phases:[
+      {
+        title:'Two tables, no connection yet',
+        text:'Users and posts live in separate tables. The users table stores who people are. The posts table stores what they wrote. Right now they look completely isolated — the database has no idea which posts belong to which user.',
+        anim:'glow-left', payload:null, actorLabel:{app:'VIEWING',server:'—',db:'—'},
+        relView:{mode:'dual',caption:'Two isolated tables — not yet linked',captionClass:'',
+          uS:{1:'n',4:'n',7:'n'}, pS:{1:'n',2:'n',3:'n',4:'n',5:'n'}}
+      },
+      {
+        title:'Every user has a unique id — the primary key',
+        text:'The id column in users is the primary key. It uniquely identifies every user row. No two users can share the same id. This is the anchor that all other tables will reference when pointing to a specific user.',
+        anim:'glow-db', payload:'users.id — the unique identifier for each row', actorLabel:{app:'—',server:'—',db:'USERS TABLE'},
+        relView:{mode:'dual',caption:'users.id is the primary key — the anchor of this table',captionClass:'',
+          uS:{1:'g',4:'g',7:'g'}, pS:{1:'i',2:'i',3:'i',4:'i',5:'i'}}
+      },
+      {
+        title:'Posts store user_id — the foreign key',
+        text:'The posts table has a user_id column. This is a foreign key — it does not store the full user object, just the id that points back to the users table. Post id=1 has user_id=1, meaning it was written by whoever has id=1 in users.',
+        anim:'glow-db', payload:'posts.user_id → points back to users.id', actorLabel:{app:'—',server:'—',db:'POSTS TABLE'},
+        relView:{mode:'dual',caption:'user_id is the foreign key — the bridge to the users table',captionClass:'',
+          uS:{1:'i',4:'i',7:'i'}, pS:{1:'g',2:'g',3:'g',4:'g',5:'g'}}
+      },
+      {
+        title:'App requests all posts by Ali (user id = 1)',
+        text:'The app sends a request to get all posts where user_id = 1. It already knows Ali\'s id from when the page loaded. The id travels with the request — not the name. Names can change, but an id never does.',
+        anim:'packet-right', payload:'{ filter: posts where user_id = 1 }', actorLabel:{app:'REQUESTING',server:'RECEIVING',db:'—'},
+        relView:{mode:'dual',caption:'filter: posts.user_id = 1',captionClass:'',
+          uS:{1:'g',4:'i',7:'i'}, pS:{1:'i',2:'i',3:'i',4:'i',5:'i'}}
+      },
+      {
+        title:'Database matches foreign key to primary key',
+        text:'The database scans posts and finds every row where user_id = 1. Posts id=1 and id=2 both match. The foreign key value in posts equals the primary key value in users — that match is the entire relationship being resolved.',
+        anim:'glow-db', payload:'2 posts match user_id = 1 → Ali Hassan', actorLabel:{app:'—',server:'—',db:'FK MATCH'},
+        relView:{mode:'dual',caption:'posts.user_id = 1 matches users.id = 1 — 2 posts found',captionClass:'success',
+          uS:{1:'g',4:'d',7:'d'}, pS:{1:'g',2:'g',3:'d',4:'d',5:'d'}}
+      },
+      {
+        title:'App receives Ali\'s 2 posts',
+        text:'The database returns 2 rows — the posts that belong to Ali. One user row connected to many post rows through a single user_id column. That is the one-to-many relationship: one user, many posts pointing back at it.',
+        anim:'packet-left', payload:'[Hello World, My second post] — 2 rows', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'2 ROWS'},
+        relView:{mode:'dual',caption:'1 user → 2 posts — one-to-many ✓',captionClass:'success',
+          uS:{1:'g',4:'d',7:'d'}, pS:{1:'g',2:'g',3:'d',4:'d',5:'d'}}
+      }
+    ]
+  },
+  'many-many': {
+    color:'#22d3ee', glow:'rgba(34,211,238,0.30)',
+    phases:[
+      {
+        title:'One FK can\'t model both directions',
+        text:'A student can take many courses. A course can have many students. If we put course_id on the student row, each student can only have one course. If we put student_id on the course row, each course can only have one student. Neither works — we need a third table.',
+        anim:'glow-left', payload:null, actorLabel:{app:'VIEWING',server:'—',db:'—'},
+        relView:{mode:'triple',caption:'students and courses — neither can hold the other\'s foreign key',captionClass:'',
+          sS:{1:'n',4:'n',7:'n'}, eS:{0:'n',1:'n',2:'n',3:'n',4:'n',5:'n',6:'n'}, cS:{101:'n',102:'n',103:'n'}}
+      },
+      {
+        title:'The junction table holds every connection',
+        text:'The solution is a junction table. The enrollments table has exactly two columns: student_id and course_id. Each row records one connection. If Sara takes 3 courses, there are 3 rows in enrollments. Adding an enrollment = inserting one row.',
+        anim:'glow-db', payload:'junction table: one row per student↔course pair', actorLabel:{app:'—',server:'—',db:'JUNCTION TABLE'},
+        relView:{mode:'triple',caption:'enrollments: each row = one student enrolled in one course',captionClass:'',
+          sS:{1:'i',4:'i',7:'i'}, eS:{0:'g',1:'g',2:'g',3:'g',4:'g',5:'g',6:'g'}, cS:{101:'i',102:'i',103:'i'}}
+      },
+      {
+        title:'Trace Sara — she is in 3 courses',
+        text:'Sara\'s id is 7. In enrollments, there are 3 rows where student_id = 7. Each row\'s course_id points to a different course: 101 (Web Dev), 102 (UI Design), 103 (Databases). Three connections — three junction rows.',
+        anim:'glow-db', payload:'student_id = 7 has 3 enrollment rows', actorLabel:{app:'—',server:'—',db:'TRACING SARA'},
+        relView:{mode:'triple',caption:'Sara (id=7) → 3 junction rows → 3 courses',captionClass:'success',
+          sS:{1:'d',4:'d',7:'g'}, eS:{0:'d',1:'d',2:'d',3:'d',4:'g',5:'g',6:'g'}, cS:{101:'g',102:'g',103:'g'}}
+      },
+      {
+        title:'Trace the other way — Web Dev has 3 students',
+        text:'Now trace from the course side. Web Dev has id=101. In enrollments, there are 3 rows where course_id = 101, with student_ids 1, 4, 7 — Ali, Nour, Sara. The junction table works in both directions equally.',
+        anim:'glow-db', payload:'course_id = 101 has 3 enrollment rows', actorLabel:{app:'—',server:'—',db:'TRACING COURSE'},
+        relView:{mode:'triple',caption:'Web Dev (id=101) → 3 junction rows → 3 students',captionClass:'success',
+          sS:{1:'g',4:'g',7:'g'}, eS:{0:'g',1:'d',2:'g',3:'d',4:'g',5:'d',6:'d'}, cS:{101:'g',102:'d',103:'d'}}
+      },
+      {
+        title:'Enroll Sara in Databases — one new junction row',
+        text:'To create a new enrollment, the app inserts one row into the junction table. The students and courses tables never change. The junction table is the only thing that changes when a relationship is created or removed.',
+        anim:'packet-right', payload:'{ student_id: 7, course_id: 103 }', actorLabel:{app:'ENROLLING',server:'RECEIVING',db:'—'},
+        relView:{mode:'triple',caption:'insert one row = create one enrollment',captionClass:'',
+          sS:{1:'d',4:'d',7:'g'}, eS:{0:'d',1:'d',2:'d',3:'d',4:'d',5:'d',6:'g'}, cS:{101:'d',102:'d',103:'g'}}
+      },
+      {
+        title:'Enrollment recorded — relationship complete',
+        text:'The junction table now holds 7 pairs. Sara is enrolled in all 3 courses. To remove an enrollment later, delete one junction row — nothing else changes. The junction table is the sole owner of every many-to-many connection.',
+        anim:'glow-left-success', payload:null, actorLabel:{app:'ENROLLED ✓',server:'—',db:'—'},
+        relView:{mode:'triple',caption:'7 enrollment records — the full many-to-many relationship ✓',captionClass:'success',
+          sS:{1:'n',4:'n',7:'n'}, eS:{0:'n',1:'n',2:'n',3:'n',4:'n',5:'n',6:'n'}, cS:{101:'n',102:'n',103:'n'}}
+      }
+    ]
+  },
+  'fetch-join': {
+    color:'#f472b6', glow:'rgba(244,114,182,0.30)',
+    phases:[
+      {
+        title:'App needs posts with author names',
+        text:'The app wants to show a feed: title + author name. But the posts table only stores user_id — not the name. The users table has names but no posts. No single table has everything needed. Both tables must be queried and their data combined.',
+        anim:'glow-left', payload:null, actorLabel:{app:'REQUESTING',server:'—',db:'—'},
+        relView:{mode:'merged',caption:'posts has user_id, users has names — need both tables',captionClass:'',
+          pS:{1:'n',2:'n',3:'n',4:'n',5:'n'}, uS:{1:'n',4:'n',7:'n'}, showCount:0}
+      },
+      {
+        title:'Server asks the database for both tables',
+        text:'The server sends a single request asking the database to match every post to its author through the relationship posts.user_id = users.id. The database handles all the matching internally — no separate round trips needed.',
+        anim:'packet-right', payload:'fetch posts + match user_id to users.id', actorLabel:{app:'—',server:'SENDING',db:'—'},
+        relView:{mode:'merged',caption:'one request — database will merge the two tables',captionClass:'',
+          pS:{1:'i',2:'i',3:'i',4:'i',5:'i'}, uS:{1:'i',4:'i',7:'i'}, showCount:0}
+      },
+      {
+        title:'Database reads post id=1, user_id = 1',
+        text:'The database starts with the posts table. Post id=1 has user_id=1. It immediately looks up the users table for the row where id=1 — that is Ali Hassan. These two rows are merged into one combined result row. First match complete.',
+        anim:'glow-db', payload:'post id=1, user_id=1 → found Ali Hassan', actorLabel:{app:'—',server:'—',db:'MATCHING'},
+        relView:{mode:'merged',caption:'post id=1 matched to Ali Hassan via user_id = 1',captionClass:'',
+          pS:{1:'g',2:'i',3:'i',4:'i',5:'i'}, uS:{1:'g',4:'i',7:'i'}, showCount:1}
+      },
+      {
+        title:'More matches — same process repeated',
+        text:'Post id=2 also has user_id=1 → Ali Hassan again. Post id=3 has user_id=4 → Nour Rashid. Each post row is paired with its author. Posts sharing the same author each get their own result row — they are not collapsed.',
+        anim:'glow-db', payload:'post id=2 → Ali, post id=3 → Nour Rashid', actorLabel:{app:'—',server:'—',db:'MATCHING'},
+        relView:{mode:'merged',caption:'3 posts matched so far — continuing...',captionClass:'',
+          pS:{1:'g',2:'g',3:'g',4:'i',5:'i'}, uS:{1:'g',4:'g',7:'i'}, showCount:3}
+      },
+      {
+        title:'All 5 posts matched to their authors',
+        text:'Posts 4 and 5 both have user_id=7, both matching Sara Ahmed. The database finishes matching all 5 posts to their authors. The result is 5 merged rows — each containing data from two different tables in a single unified record.',
+        anim:'glow-db', payload:'all 5 posts matched — 3 unique authors', actorLabel:{app:'—',server:'—',db:'ALL MATCHED'},
+        relView:{mode:'merged',caption:'5 merged rows ready — data from posts + users combined',captionClass:'success',
+          pS:{1:'g',2:'g',3:'g',4:'g',5:'g'}, uS:{1:'g',4:'g',7:'g'}, showCount:5}
+      },
+      {
+        title:'App receives the complete combined result',
+        text:'The database sends all 5 merged rows in one response. Each row has a post title and the author\'s name — data that lived in two completely separate tables. The app renders the entire feed without any further requests.',
+        anim:'packet-left', payload:'[5 merged rows: title + author, from 2 tables]', actorLabel:{app:'RECEIVING',server:'RELAYING',db:'5 ROWS'},
+        relView:{mode:'merged',caption:'one response — 5 posts with author names ✓',captionClass:'success',
+          pS:{1:'n',2:'n',3:'n',4:'n',5:'n'}, uS:{1:'n',4:'n',7:'n'}, showCount:5}
+      }
+    ]
+  }
+};
+
+// ─── RENDER RELATION VIEW ─────────────────────────────────────────────────────
+function renderRelView(rv) {
+  document.getElementById('dbSingleView').style.display = 'none';
+  const rw = document.getElementById('dbRelView');
+  rw.style.display = 'flex';
+  if      (rv.mode === 'dual')   renderDual(rv);
+  else if (rv.mode === 'triple') renderTriple(rv);
+  else if (rv.mode === 'merged') renderMerged(rv);
+}
+
+function rvRow(cells, state, fkIdx) {
+  const cls = `db-row state-${ST[state]||'normal'}`;
+  const tds = cells.map((c,i) => {
+    let tdCls = 'db-td';
+    if (i === 0) tdCls += ' pk';
+    if (i === fkIdx) tdCls += ' fk-hl';
+    return `<td class="${tdCls}">${c}</td>`;
+  }).join('');
+  return `<tr class="${cls}">${tds}</tr>`;
+}
+
+function winHdr(title) {
+  return `<div class="rv-win-hdr">
+    <div class="db-win-dots"><div class="db-win-dot dwd-r"></div><div class="db-win-dot dwd-y"></div><div class="db-win-dot dwd-g"></div></div>
+    <span class="db-win-title">${title}</span>
+  </div>`;
+}
+
+function renderDual(rv) {
+  const uRows = RU.map(u => rvRow([u.id, u.name, u.email], rv.uS[u.id]||'n', null)).join('');
+  const pRows = RPOSTS.map(p => rvRow([p.id, p.uid, p.title], rv.pS[p.id]||'n', 1)).join('');
+  document.getElementById('dbRelView').innerHTML = `
+    ${winHdr('ONE-TO-MANY RELATION')}
+    <div class="rv-tables-row">
+      <div class="rv-block">
+        <span class="rv-label" style="color:#4f8ef7">👤 users</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th>
+              <th class="db-th">name</th>
+              <th class="db-th">email</th>
+            </tr></thead>
+            <tbody>${uRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rv-conn">
+        <div class="rv-conn-arrow">→</div>
+        <div class="rv-conn-tag">FK</div>
+      </div>
+      <div class="rv-block">
+        <span class="rv-label" style="color:#f5a623">📋 posts</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th>
+              <th class="db-th" style="color:#a78bfa">user_id</th>
+              <th class="db-th">title</th>
+            </tr></thead>
+            <tbody>${pRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="db-win-caption${rv.captionClass?' '+rv.captionClass:''}">${rv.caption}</div>`;
+}
+
+function renderTriple(rv) {
+  const sRows = RSTUD.map(s => rvRow([s.id, s.name], rv.sS[s.id]||'n', null)).join('');
+  const eRows = RENR.map((e,i) => rvRow([e.sid, e.cid], rv.eS[i]||'n', -1)).join('');
+  const cRows = RCOUR.map(c => rvRow([c.id, c.title], rv.cS[c.id]||'n', null)).join('');
+  // Manually style enrollment rows (both cols are FK)
+  const eRowsFk = RENR.map((e,i) => {
+    const cls = `db-row state-${ST[rv.eS[i]||'n']}`;
+    return `<tr class="${cls}"><td class="db-td fk-hl">${e.sid}</td><td class="db-td fk-hl">${e.cid}</td></tr>`;
+  }).join('');
+  document.getElementById('dbRelView').innerHTML = `
+    ${winHdr('MANY-TO-MANY RELATION')}
+    <div class="rv-tables-row">
+      <div class="rv-block">
+        <span class="rv-label" style="color:#4f8ef7">👤 students</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th><th class="db-th">name</th>
+            </tr></thead>
+            <tbody>${sRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rv-conn"><div class="rv-conn-arrow">→</div><div class="rv-conn-tag">FK</div></div>
+      <div class="rv-block">
+        <span class="rv-label" style="color:#a78bfa">🔗 enrollments</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#a78bfa">stud_id</th><th class="db-th" style="color:#a78bfa">course_id</th>
+            </tr></thead>
+            <tbody>${eRowsFk}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rv-conn"><div class="rv-conn-arrow">→</div><div class="rv-conn-tag">FK</div></div>
+      <div class="rv-block">
+        <span class="rv-label" style="color:#36d9a0">📚 courses</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th><th class="db-th">title</th>
+            </tr></thead>
+            <tbody>${cRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="db-win-caption${rv.captionClass?' '+rv.captionClass:''}">${rv.caption}</div>`;
+}
+
+function renderMerged(rv) {
+  const pRows = RPOSTS.map(p => {
+    const cls = `db-row state-${ST[rv.pS[p.id]||'n']}`;
+    const t = p.title.length > 11 ? p.title.substring(0,11)+'…' : p.title;
+    return `<tr class="${cls}"><td class="db-td pk">${p.id}</td><td class="db-td fk-hl">${p.uid}</td><td class="db-td">${t}</td></tr>`;
+  }).join('');
+  const uRows = RU.map(u => {
+    const cls = `db-row state-${ST[rv.uS[u.id]||'n']}`;
+    return `<tr class="${cls}"><td class="db-td pk">${u.id}</td><td class="db-td">${u.name.split(' ')[0]}</td></tr>`;
+  }).join('');
+  const resultRows = rv.showCount > 0
+    ? RMERGED.slice(0, rv.showCount).map(r => `<div class="rv-result-row">
+        <span style="color:#4f8ef7">${r.pid}</span>
+        <span style="color:#f5a623">${r.title}</span>
+        <span style="color:#36d9a0">${r.author}</span>
+        <span style="color:#a78bfa">${r.uid}</span>
+      </div>`).join('')
+    : `<div class="rv-empty">result appears here as the match runs...</div>`;
+  document.getElementById('dbRelView').innerHTML = `
+    ${winHdr('FETCHING FROM 2 TABLES')}
+    <div class="rv-tables-row" style="flex:0 0 auto; max-height:138px; overflow:hidden;">
+      <div class="rv-block">
+        <span class="rv-label" style="color:#f5a623">📋 posts</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th>
+              <th class="db-th" style="color:#a78bfa">uid</th>
+              <th class="db-th">title</th>
+            </tr></thead>
+            <tbody>${pRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="rv-conn" style="padding-top:30px;">
+        <div class="rv-conn-arrow">⟺</div>
+        <div class="rv-conn-tag">JOIN</div>
+      </div>
+      <div class="rv-block">
+        <span class="rv-label" style="color:#4f8ef7">👤 users</span>
+        <div class="rv-scroll">
+          <table class="db-table rv-tbl">
+            <thead class="db-thead"><tr>
+              <th class="db-th" style="color:#4f8ef7">id</th>
+              <th class="db-th">name</th>
+            </tr></thead>
+            <tbody>${uRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="rv-result-area">
+      <div class="rv-result-hdr">⚡ Merged Result — ${rv.showCount} / 5 rows</div>
+      <div class="rv-result-cols"><span>id</span><span>title</span><span>author</span><span>uid</span></div>
+      ${resultRows}
+    </div>
+    <div class="db-win-caption${rv.captionClass?' '+rv.captionClass:''}">${rv.caption}</div>`;
+}
+
+</script>
+</body>
+</html>

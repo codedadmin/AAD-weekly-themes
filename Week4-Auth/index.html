@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Auth Works — Week 4</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+  🔐</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#06070f;--surface:#0e1020;--surface2:#161829;--border:rgba(255,255,255,.07);
+  --text:#e8eaf0;--muted:#6b7280;--register:#4f8ef7;--login:#36d9a0;
+  --protected:#a78bfa;--logout:#f75c5c;--oauth-blue:#4285f4;--oauth-green:#34a853;
+  --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--fh);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);pointer-events:none;z-index:1000}
+
+/* HEADER */
+.hdr{display:flex;align-items:center;gap:16px;padding:16px 28px;border-bottom:1px solid var(--border);background:var(--surface)}
+.wbadge{font-family:var(--fm);font-size:10px;letter-spacing:.12em;color:var(--muted);background:var(--surface2);border:1px solid var(--border);padding:3px 9px;border-radius:4px}
+.htitle{font-size:17px;font-weight:700;letter-spacing:-.02em;flex:1}
+.hsub{font-family:var(--fm);font-size:10px;color:var(--muted);margin-top:2px}
+.live{display:flex;align-items:center;gap:6px;font-family:var(--fm);font-size:10px;letter-spacing:.1em;color:#36d9a0;background:rgba(54,217,160,.08);border:1px solid rgba(54,217,160,.2);padding:4px 11px;border-radius:20px}
+.ldot{width:6px;height:6px;background:#36d9a0;border-radius:50%;animation:pg 2s infinite}
+@keyframes pg{0%,100%{box-shadow:0 0 0 0 rgba(54,217,160,.4)}50%{box-shadow:0 0 0 4px rgba(54,217,160,0)}}
+
+/* SCENARIO BAR */
+.sbar{display:flex;align-items:center;gap:8px;padding:11px 28px;border-bottom:1px solid var(--border);background:var(--surface);flex-wrap:wrap}
+.sbtn{font-family:var(--fm);font-size:11px;letter-spacing:.1em;padding:6px 13px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .2s}
+.sbtn:hover{color:var(--text);border-color:rgba(255,255,255,.15)}
+.sbtn.dis{opacity:.3;cursor:not-allowed;pointer-events:none}
+.sbtn.a-reg{color:var(--register);border-color:var(--register);background:rgba(79,142,247,.1);box-shadow:0 0 14px rgba(79,142,247,.2)}
+.sbtn.a-log{color:var(--login);border-color:var(--login);background:rgba(54,217,160,.1);box-shadow:0 0 14px rgba(54,217,160,.2)}
+.sbtn.a-pro{color:var(--protected);border-color:var(--protected);background:rgba(167,139,250,.1);box-shadow:0 0 14px rgba(167,139,250,.2)}
+.sbtn.a-out{color:var(--logout);border-color:var(--logout);background:rgba(247,92,92,.1);box-shadow:0 0 14px rgba(247,92,92,.2)}
+.div-bar{width:1px;height:26px;background:var(--border);margin:0 4px}
+.otog{display:flex;align-items:center;gap:9px;cursor:pointer;padding:6px 13px;border-radius:6px;border:1px solid var(--border);background:var(--surface2);transition:all .2s;user-select:none}
+.otog:hover{border-color:rgba(66,133,244,.4)}
+.otog.on{border-color:var(--oauth-blue);background:rgba(66,133,244,.1);box-shadow:0 0 14px rgba(66,133,244,.2)}
+.tsw{width:30px;height:17px;background:var(--surface);border:1px solid var(--border);border-radius:9px;position:relative;transition:all .2s}
+.otog.on .tsw{background:var(--oauth-blue);border-color:var(--oauth-blue)}
+.tknob{width:11px;height:11px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:transform .2s}
+.otog.on .tknob{transform:translateX(13px)}
+.tlbl{font-family:var(--fm);font-size:11px;letter-spacing:.06em;color:var(--muted)}
+.otog.on .tlbl{color:var(--oauth-blue)}
+
+/* MAIN LAYOUT */
+.main{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 113px)}
+
+/* STAGE */
+.swrap{display:flex;flex-direction:column;padding:18px 18px 0;gap:10px;overflow:hidden}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;position:relative;min-height:0}
+
+/* ACTORS */
+.acol{display:flex;flex-direction:column;align-items:center}
+.abox{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:16px 18px;width:148px;text-align:center;position:relative;transition:all .3s}
+.aico{font-size:24px;margin-bottom:7px;display:block}
+.aname{font-family:var(--fh);font-size:12px;font-weight:600;margin-bottom:2px}
+.albl{font-family:var(--fm);font-size:7.5px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.ast{position:absolute;top:8px;right:8px;width:7px;height:7px;background:var(--muted);border-radius:50%;transition:all .3s}
+.ast.on{background:#36d9a0;animation:ps 1.5s infinite}
+@keyframes ps{0%,100%{box-shadow:0 0 0 0 rgba(54,217,160,.5)}50%{box-shadow:0 0 0 5px rgba(54,217,160,0)}}
+.abox.g-blue{border-color:var(--register);box-shadow:0 0 26px rgba(79,142,247,.35),0 0 50px rgba(79,142,247,.1)}
+.abox.g-mint{border-color:var(--login);box-shadow:0 0 26px rgba(54,217,160,.35),0 0 50px rgba(54,217,160,.1)}
+.abox.g-purple{border-color:var(--protected);box-shadow:0 0 26px rgba(167,139,250,.35),0 0 50px rgba(167,139,250,.1)}
+.abox.g-red{border-color:var(--logout);box-shadow:0 0 26px rgba(247,92,92,.35),0 0 50px rgba(247,92,92,.1)}
+.abox.g-ob{border-color:var(--oauth-blue);box-shadow:0 0 26px rgba(66,133,244,.35)}
+.abox.g-og{border-color:var(--oauth-green);box-shadow:0 0 26px rgba(52,168,83,.35)}
+.abox.g-ok{border-color:#36d9a0;box-shadow:0 0 26px rgba(54,217,160,.5),0 0 60px rgba(54,217,160,.15)}
+.abox.proc::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.4),transparent);animation:scl 1.5s linear infinite;border-radius:14px 14px 0 0}
+@keyframes scl{0%{transform:translateY(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(120px);opacity:0}}
+.alabel{position:absolute;bottom:-26px;left:50%;transform:translateX(-50%);font-family:var(--fm);font-size:7.5px;letter-spacing:.1em;white-space:nowrap;padding:2px 7px;border-radius:4px;opacity:0;transition:opacity .3s;pointer-events:none}
+.alabel.show{opacity:1}
+.notif{position:absolute;top:-11px;right:-11px;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;opacity:0;transform:scale(0);transition:all .3s cubic-bezier(.34,1.56,.64,1)}
+.notif.show{opacity:1;transform:scale(1)}
+.notif.blue{background:var(--register);box-shadow:0 0 9px var(--register)}
+.notif.mint{background:var(--login);box-shadow:0 0 9px var(--login)}
+.notif.purple{background:var(--protected);box-shadow:0 0 9px var(--protected)}
+.notif.red{background:var(--logout);box-shadow:0 0 9px var(--logout)}
+.notif.oauth{background:var(--oauth-blue);box-shadow:0 0 9px var(--oauth-blue)}
+.ripple{position:absolute;inset:-4px;border-radius:18px;border:2px solid transparent;animation:rpl 1.4s ease-out forwards;pointer-events:none}
+@keyframes rpl{0%{inset:-4px;opacity:.8}100%{inset:-20px;opacity:0}}
+.swrap2{display:flex;flex-direction:column;align-items:center;margin-top:12px}
+.sline{width:2px;height:30px;background:var(--border)}
+.abox.sub{width:120px;padding:10px 12px}
+.abox.sub .aico{font-size:17px;margin-bottom:4px}
+.abox.sub .aname{font-size:10px}
+.abox.sub .albl{font-size:7px}
+
+/* TRACK */
+.twrap{flex:1;display:flex;align-items:center;justify-content:center;min-width:150px;max-width:230px}
+.tline{width:100%;height:2px;background:var(--border);position:relative;border-radius:2px}
+.tline::before,.tline::after{content:'';position:absolute;top:50%;transform:translateY(-50%);width:5px;height:5px;border-radius:50%;background:var(--border)}
+.tline::before{left:0}.tline::after{right:0}
+.pkt{position:absolute;width:12px;height:12px;border-radius:50%;top:50%;transform:translate(-50%,-50%);opacity:0}
+.pkt.fr{animation:fr 1.2s cubic-bezier(.4,0,.2,1) forwards}
+.pkt.fl{animation:fl 1.2s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes fr{0%{left:0%;opacity:0;transform:translate(-50%,-50%) scale(.5)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}90%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{left:100%;opacity:0;transform:translate(-50%,-50%) scale(.5)}}
+@keyframes fl{0%{left:100%;opacity:0;transform:translate(-50%,-50%) scale(.5)}10%{opacity:1;transform:translate(-50%,-50%) scale(1)}90%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{left:0%;opacity:0;transform:translate(-50%,-50%) scale(.5)}}
+.pkt.blue{background:var(--register);box-shadow:0 0 9px var(--register),0 0 18px rgba(79,142,247,.5)}
+.pkt.mint{background:var(--login);box-shadow:0 0 9px var(--login),0 0 18px rgba(54,217,160,.5)}
+.pkt.purple{background:var(--protected);box-shadow:0 0 9px var(--protected),0 0 18px rgba(167,139,250,.5)}
+.pkt.red{background:var(--logout);box-shadow:0 0 9px var(--logout),0 0 18px rgba(247,92,92,.5)}
+.pkt.ob{background:var(--oauth-blue);box-shadow:0 0 9px var(--oauth-blue)}
+
+/* PANEL */
+.panel{border-left:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;overflow:hidden}
+.pscroll{flex:1;padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.pscroll::-webkit-scrollbar{width:3px}.pscroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.phdr{display:flex;align-items:flex-start;gap:9px}
+.pnum{font-family:var(--fm);font-size:9px;letter-spacing:.1em;background:var(--surface2);border:1px solid var(--border);padding:3px 8px;border-radius:4px;white-space:nowrap;margin-top:1px}
+.ptitle{font-size:13px;font-weight:700;letter-spacing:-.02em;flex:1;line-height:1.35}
+.ptext{font-size:12px;line-height:1.75;color:rgba(232,234,240,.8)}
+
+/* ─── VISUAL COMPONENTS ─── */
+/* shared card */
+.vc{background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.vch{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+.vci{font-size:12px}
+.vct{font-family:var(--fm);font-size:8px;letter-spacing:.1em;color:var(--muted);flex:1}
+.vcb{font-family:var(--fm);font-size:7.5px;letter-spacing:.1em;padding:2px 8px;border-radius:4px;font-weight:500}
+.vcp{padding:11px;display:flex;flex-direction:column;gap:8px}
+
+/* form */
+.ff{display:flex;flex-direction:column;gap:3px}
+.fl{font-family:var(--fm);font-size:7.5px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.fv{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-family:var(--fm);font-size:11px;display:flex;align-items:center;gap:7px}
+.fv.msk{color:var(--muted);letter-spacing:.15em}
+.fsub{margin-top:3px;padding:8px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:6px;font-size:11px;font-weight:600;text-align:center;cursor:default}
+.oauth-btn-vis{margin-top:3px;padding:8px;background:rgba(66,133,244,.1);border:1px solid rgba(66,133,244,.3);border-radius:6px;font-size:11px;font-weight:600;text-align:center;cursor:default;color:var(--oauth-blue)}
+
+/* http request */
+.meth{display:inline-flex;align-items:center;padding:3px 9px;border-radius:5px;font-family:var(--fm);font-size:10px;font-weight:600;letter-spacing:.06em}
+.meth.POST{background:rgba(54,217,160,.15);color:#36d9a0;border:1px solid rgba(54,217,160,.3)}
+.meth.GET{background:rgba(167,139,250,.15);color:#a78bfa;border:1px solid rgba(167,139,250,.3)}
+.hurl{font-family:var(--fm);font-size:11px;color:rgba(232,234,240,.6);padding:5px 9px;background:var(--surface);border-radius:6px;border:1px solid var(--border);display:flex;align-items:center;gap:7px;flex:1}
+.hbdg{font-size:7.5px;padding:1px 5px;background:rgba(54,217,160,.1);color:#36d9a0;border:1px solid rgba(54,217,160,.25);border-radius:3px;letter-spacing:.08em;font-family:var(--fm);flex-shrink:0}
+.kvr{display:flex;align-items:baseline;gap:7px;padding:5px 9px;border-radius:6px;background:var(--surface);border:1px solid var(--border)}
+.kvk{font-family:var(--fm);font-size:8px;color:var(--muted);white-space:nowrap;flex-shrink:0}
+.kvv{font-family:var(--fm);font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kvv.sen{color:#f75c5c}
+.kvv.tok{color:var(--protected);font-size:9px}
+.kvv.obu{color:var(--oauth-blue);font-size:9px}
+.knote{font-family:var(--fm);font-size:7.5px;color:var(--muted);padding:2px}
+
+/* http response */
+.sbig{display:flex;align-items:center;justify-content:center;padding:14px;gap:12px;border-radius:8px}
+.scode{font-family:var(--fm);font-size:32px;font-weight:600;line-height:1}
+.slbl{font-size:13px;font-weight:700}
+.ssub{font-family:var(--fm);font-size:9px;color:var(--muted);margin-top:2px}
+
+/* hash */
+.hflow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hbox{flex:none;background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:8px 10px}
+.hblbl{font-family:var(--fm);font-size:7.5px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.hbval{font-family:var(--fm);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+.harr{font-size:14px;color:var(--muted);flex-shrink:0}
+.halgo{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:6px 9px;text-align:center;flex-shrink:0}
+.hanm{font-family:var(--fm);font-size:10px;font-weight:600}
+.hasub{font-family:var(--fm);font-size:6.5px;color:var(--muted);margin-top:1px}
+.oneway{display:flex;align-items:center;gap:6px;font-family:var(--fm);font-size:8px;color:var(--muted);padding:6px 9px;background:rgba(247,92,92,.06);border:1px solid rgba(247,92,92,.15);border-radius:6px}
+
+/* jwt */
+.jpts{display:flex;gap:3px;align-items:stretch}
+.jpt{flex:1;border-radius:7px;padding:8px;text-align:center}
+.jptl{font-family:var(--fm);font-size:7px;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px;opacity:.8}
+.jptv{font-family:var(--fm);font-size:8px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jdot{font-size:18px;color:var(--muted);align-self:center;flex-shrink:0}
+.jdet{display:flex;flex-direction:column;gap:4px}
+.jdr{display:flex;align-items:center;gap:7px;padding:5px 8px;background:var(--surface);border:1px solid var(--border);border-radius:6px}
+.jdk{font-family:var(--fm);font-size:8px;color:var(--muted);flex-shrink:0;width:62px}
+.jdv{font-family:var(--fm);font-size:9px;flex:1}
+
+/* token store */
+.stlbl{font-family:var(--fm);font-size:7.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;padding:0 1px}
+.str{display:flex;align-items:center;gap:7px;padding:7px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px}
+.stk{font-family:var(--fm);font-size:8px;color:var(--muted);white-space:nowrap}
+.stv{font-family:var(--fm);font-size:9px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sempty{padding:12px;background:var(--surface);border:1px dashed var(--border);border-radius:7px;text-align:center;font-family:var(--fm);font-size:9px;color:var(--muted)}
+
+/* checklist */
+.chklist{display:flex;flex-direction:column;gap:6px}
+.chk{display:flex;align-items:center;gap:9px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px}
+.chkico{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0}
+.chktxt{font-family:var(--fh);font-size:11px;flex:1}
+.chkres{font-family:var(--fm);font-size:8px;letter-spacing:.04em;flex-shrink:0}
+.chk.pass{border-color:rgba(54,217,160,.25)}.chk.pass .chkico{background:rgba(54,217,160,.15);color:#36d9a0}.chk.pass .chkres{color:#36d9a0}
+.chk.pend{opacity:.45}.chk.pend .chkico{background:var(--surface2);color:var(--muted)}
+
+/* blocklist */
+.blist{display:flex;flex-direction:column;gap:4px}
+.bli{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface);border:1px solid var(--border);border-radius:7px;font-family:var(--fm);font-size:9px;color:var(--muted)}
+.bli.blk{border-color:rgba(247,92,92,.3);background:rgba(247,92,92,.05);animation:blin .5s ease .4s both}
+@keyframes blin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.bli.blk .bltok{color:#f75c5c;text-decoration:line-through;text-decoration-color:rgba(247,92,92,.5)}
+.bltag{background:rgba(247,92,92,.15);color:#f75c5c;border:1px solid rgba(247,92,92,.3);padding:1px 5px;border-radius:3px;font-size:7px;letter-spacing:.1em;margin-left:auto;flex-shrink:0}
+.bltok{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* redirect */
+.redir{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px}
+.ricon{font-size:34px;animation:popin .4s cubic-bezier(.34,1.56,.64,1) both}
+@keyframes popin{from{transform:scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.rmsg{font-size:13px;font-weight:700;text-align:center}
+.rpath{font-family:var(--fm);font-size:10px;color:var(--muted);background:var(--surface);border:1px solid var(--border);padding:4px 11px;border-radius:20px}
+
+/* oauth url */
+.ourl{font-family:var(--fm);font-size:9.5px;word-break:break-all;line-height:1.8;padding:9px 11px;background:var(--surface);border:1px solid var(--border);border-radius:7px}
+.ub{color:rgba(232,234,240,.4)}.upk{color:var(--muted)}.upv{color:var(--oauth-blue)}
+
+/* consent */
+.con{border-radius:8px;overflow:hidden;border:1px solid var(--border)}
+.contop{background:#fff;padding:10px 12px;display:flex;align-items:center;gap:7px}
+.gg{width:16px;height:16px;background:#4285f4;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-size:9px;font-weight:700}
+.contitle{font-size:10px;font-weight:600;color:#202124;flex:1}
+.conbody{background:#f8f9fa;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
+.conapp{font-size:9px;color:#5f6368}
+.conperms{display:flex;flex-direction:column;gap:3px}
+.conperm{display:flex;align-items:center;gap:6px;font-size:9px;color:#202124}
+.conpico{width:13px;height:13px;background:#e8f0fe;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7px;color:#4285f4;flex-shrink:0}
+.conbtns{display:flex;gap:6px;justify-content:flex-end;padding:7px 12px;background:#f8f9fa;border-top:1px solid #dadce0}
+.cbtn{padding:4px 10px;border-radius:4px;font-size:9px;font-weight:600;cursor:default}
+.cbtn.d{background:transparent;color:#5f6368;border:1px solid #dadce0}
+.cbtn.a{background:#4285f4;color:#fff;border:1px solid #4285f4}
+
+/* auth code */
+.cbox{padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:7px;display:flex;flex-direction:column;gap:4px}
+.cblbl{font-family:var(--fm);font-size:7.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+.cbval{font-family:var(--fm);font-size:13px;font-weight:600;letter-spacing:.03em;animation:cr .6s ease .3s both}
+@keyframes cr{from{opacity:0;filter:blur(4px)}to{opacity:1;filter:blur(0)}}
+.cwarn{display:flex;align-items:center;gap:5px;font-family:var(--fm);font-size:8px;color:var(--logout);padding:5px 9px;background:rgba(247,92,92,.06);border:1px solid rgba(247,92,92,.15);border-radius:6px}
+
+/* exchange */
+.exfl{display:flex;flex-direction:column;gap:6px}
+.exi{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;background:var(--surface);border:1px solid var(--border)}
+.exarr{font-size:13px;flex-shrink:0}
+.exlbl{font-family:var(--fm);font-size:8px;color:var(--muted);flex-shrink:0;white-space:nowrap;width:95px}
+.exval{font-family:var(--fm);font-size:9px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* DB table */
+.dtw{background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden}
+.dth{display:flex;align-items:center;gap:7px;padding:8px 11px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.02)}
+.dtn{font-family:var(--fm);font-size:8.5px;letter-spacing:.1em;color:var(--muted);flex:1}
+.dbdg{font-family:var(--fm);font-size:7.5px;letter-spacing:.1em;padding:2px 7px;border-radius:4px;font-weight:500}
+.dbdg.ins{background:rgba(79,142,247,.15);color:#4f8ef7;border:1px solid rgba(79,142,247,.3)}
+.dbdg.rd{background:rgba(167,139,250,.15);color:#a78bfa;border:1px solid rgba(167,139,250,.3)}
+.dbdg.mt{background:rgba(54,217,160,.15);color:#36d9a0;border:1px solid rgba(54,217,160,.3)}
+.dbdg.del{background:rgba(247,92,92,.15);color:#f75c5c;border:1px solid rgba(247,92,92,.3)}
+.dtg table{width:100%;border-collapse:collapse}
+.dtg th{font-family:var(--fm);font-size:7.5px;letter-spacing:.1em;color:var(--muted);text-align:left;padding:5px 10px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.01);text-transform:uppercase;white-space:nowrap}
+.dtg td{font-family:var(--fm);font-size:8.5px;color:rgba(232,234,240,.5);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.03);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.dtg tr:last-child td{border-bottom:none}
+.dr-dim td{opacity:.3}
+.dr-new td{opacity:0;animation:rin .45s ease .35s forwards}
+@keyframes rin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+.dr-hl td{color:rgba(232,234,240,.9)}
+.dr-del td{animation:rdel .7s ease .45s forwards}
+@keyframes rdel{0%{opacity:1;background:rgba(247,92,92,.08)}50%{color:#f75c5c;text-decoration:line-through}100%{opacity:0}}
+td.chl{font-weight:600;border-radius:4px}
+.cmatch{display:inline-flex;align-items:center;gap:3px}
+.mbdg{font-size:7px;padding:1px 4px;border-radius:3px;background:rgba(54,217,160,.15);color:#36d9a0;border:1px solid rgba(54,217,160,.3);white-space:nowrap}
+
+/* STAGE BOTTOM */
+.sbot{border-top:1px solid var(--border);padding:9px 18px;display:flex;flex-direction:column;gap:7px}
+.prow{display:flex;align-items:center;gap:9px}
+.plbl{font-family:var(--fm);font-size:8px;color:var(--muted);letter-spacing:.08em;white-space:nowrap}
+.pbar{flex:1;height:2px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.pfill{height:100%;border-radius:2px;transition:width .4s ease}
+.drow{display:flex;gap:4px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--surface2);border:1px solid var(--border);cursor:pointer;transition:all .2s}
+.dot:hover{transform:scale(1.3)}
+.crow{display:flex;align-items:center;gap:6px}
+.cb{width:26px;height:26px;border-radius:7px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;font-size:11px}
+.cb:hover{color:var(--text);border-color:rgba(255,255,255,.2)}
+.cb.play{width:32px;height:32px;font-size:13px}
+.csp{flex:1}
+.spd{font-family:var(--fm);font-size:9px;letter-spacing:.06em;padding:3px 8px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .2s}
+.spd.on{color:var(--text);border-color:rgba(255,255,255,.3);background:var(--surface2)}
+.leg{display:flex;flex-wrap:wrap;gap:8px;padding:5px 0 0}
+.li{display:flex;align-items:center;gap:4px;font-family:var(--fm);font-size:7.5px;color:var(--muted)}
+.ld{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.oleg{display:none}
+
+/* panel fade */
+#visCont{animation:fdu .3s ease both}
+@keyframes fdu{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="wbadge">WEEK 4</div>
+  <div style="flex:1">
+    <div class="htitle">How Auth Works</div>
+    <div class="hsub">Identity &amp; The Gatekeeper — Authentication Visualized</div>
+  </div>
+  <div class="live"><div class="ldot"></div>LIVE</div>
+</header>
+
+<div class="sbar">
+  <button class="sbtn a-reg" data-s="register">REGISTER</button>
+  <button class="sbtn" data-s="login">LOGIN</button>
+  <button class="sbtn" data-s="protected">PROTECTED ROUTE</button>
+  <button class="sbtn" data-s="logout">LOGOUT</button>
+  <div class="div-bar"></div>
+  <div class="otog" id="otog">
+    <div class="tsw"><div class="tknob"></div></div>
+    <span class="tlbl">OAuth / Sign in with Google</span>
+  </div>
+</div>
+
+<div class="main">
+  <div class="swrap">
+    <div class="stage">
+      <!-- Browser -->
+      <div class="acol">
+        <div class="abox" id="aB">
+          <div class="ast" id="stB"></div>
+          <div class="notif" id="nB">✓</div>
+          <div class="alabel" id="lB"></div>
+          <div class="aico">🖥️</div>
+          <div class="aname">Your Browser</div>
+          <div class="albl">The Client</div>
+        </div>
+      </div>
+      <!-- Track -->
+      <div class="twrap"><div class="tline"><div class="pkt" id="pkt"></div></div></div>
+      <!-- Server + subs -->
+      <div class="acol" id="sCol">
+        <div class="abox" id="aS">
+          <div class="ast" id="stS"></div>
+          <div class="alabel" id="lS"></div>
+          <div class="aico">⚙️</div>
+          <div class="aname">Your Server</div>
+          <div class="albl">The Gatekeeper</div>
+        </div>
+        <!-- DB -->
+        <div class="swrap2" id="dbW">
+          <div class="sline"></div>
+          <div class="abox sub" id="aDB">
+            <div class="ast" id="stDB"></div>
+            <div class="notif" id="nDB">✓</div>
+            <div class="alabel" id="lDB"></div>
+            <div class="aico">🗄️</div>
+            <div class="aname">Database</div>
+            <div class="albl">User Records</div>
+          </div>
+        </div>
+        <!-- OAuth -->
+        <div class="swrap2" id="oW" style="display:none">
+          <div class="sline"></div>
+          <div class="abox sub" id="aG">
+            <div class="ast" id="stG"></div>
+            <div class="notif" id="nG">✓</div>
+            <div class="alabel" id="lG"></div>
+            <div class="aico">
+              <svg width="22" height="22" viewBox="0 0 48 48" style="display:block;margin:0 auto 6px">
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              </svg>
+            </div>
+            <div class="aname">Google Auth</div>
+            <div class="albl">OAuth Provider</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sbot">
+      <div class="prow">
+        <div class="plbl" id="plbl">PHASE 1/6</div>
+        <div class="pbar"><div class="pfill" id="pfill"></div></div>
+        <div class="drow" id="drow"></div>
+      </div>
+      <div class="crow">
+        <button class="cb" id="bRst">↺</button>
+        <button class="cb" id="bBk">◀</button>
+        <button class="cb play" id="bPl">⏸</button>
+        <button class="cb" id="bFw">▶</button>
+        <div class="csp"></div>
+        <button class="spd" data-sp=".5">0.5×</button>
+        <button class="spd on" data-sp="1">1×</button>
+        <button class="spd" data-sp="2">2×</button>
+      </div>
+      <div class="leg">
+        <div class="li"><div class="ld" style="background:var(--register);box-shadow:0 0 5px var(--register)"></div>Register</div>
+        <div class="li"><div class="ld" style="background:var(--login);box-shadow:0 0 5px var(--login)"></div>Login</div>
+        <div class="li"><div class="ld" style="background:var(--protected);box-shadow:0 0 5px var(--protected)"></div>Protected route</div>
+        <div class="li"><div class="ld" style="background:var(--logout);box-shadow:0 0 5px var(--logout)"></div>Logout</div>
+        <div class="li oleg"><div class="ld" style="background:var(--oauth-blue);box-shadow:0 0 5px var(--oauth-blue)"></div>Google OAuth</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="pscroll" id="pscroll">
+      <div class="phdr">
+        <div class="pnum" id="pnum">PHASE 1</div>
+        <div class="ptitle" id="ptitle">—</div>
+      </div>
+      <div class="ptext" id="ptext"></div>
+      <div id="visCont"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+// DATA
+// ══════════════════════════════════════════════════════
+const S = {
+register:{color:'blue',css:'#4f8ef7',bc:'a-reg',phases:[
+  {title:"You fill in the sign-up form",
+   text:"You type your name, email, and a password into a registration form and hit Sign Up. Right now this data only exists in your browser — nothing has been saved yet. The password is especially sensitive: it must never be stored as plain text.",
+   anim:'glow-left',act:'FORM FILLED',at:'browser',
+   vis:{type:'form',fields:[{lbl:'Full name',val:'Sara Ahmed',ico:'👤'},{lbl:'Email',val:'sara@email.com',ico:'✉️'},{lbl:'Password',val:'••••••••••',ico:'🔒',msk:true}],sub:'Sign Up →'}},
+  {title:"Browser sends credentials to the server",
+   text:"Your browser packages the form data and sends it to the server over HTTPS. The S in HTTPS means the data is encrypted in transit — no one snooping on the network can read it. Think of it as sending a sealed envelope instead of a postcard.",
+   anim:'pkt-r',act:'CREDENTIALS SENT',at:'browser',
+   vis:{type:'req',method:'POST',path:'/api/auth/register',secure:true,rows:[{k:'name',v:'Sara Ahmed'},{k:'email',v:'sara@email.com'},{k:'password',v:'mySecret123',sen:true}]}},
+  {title:"Server hashes the password",
+   text:"The server immediately hashes the password using an algorithm called bcrypt. Hashing is a one-way transformation — it turns your password into a scrambled string that cannot be reversed. Even if a hacker steals the database, they cannot recover the original password from a hash.",
+   anim:'glow-mid',act:'PASSWORD HASHED',at:'server',
+   vis:{type:'hash',input:'mySecret123',algo:'bcrypt',output:'$2b$10$Kd3mJ...xQ7'}},
+  {title:"Server stores the user in the database",
+   text:"The server saves the new user record into the database — name, email, and the hashed password. The plain-text password is never written anywhere. Think of it as a library keeping a membership record but only storing your fingerprint, not your actual key.",
+   anim:'glow-db',act:'USER SAVED',at:'db',
+   vis:{type:'dbt',tn:'users',action:'insert',al:'NEW ROW',cols:['id','name','email','password_hash'],
+     ex:[{id:1,name:'Ali Hassan',email:'ali@email.com',password_hash:'$2b$10$mKx...'},{id:2,name:'Noor Salem',email:'noor@email.com',password_hash:'$2b$10$pQz...'}],
+     nr:{id:3,name:'Sara Ahmed',email:'sara@email.com',password_hash:'$2b$10$Kd3...'}}},
+  {title:"Server responds: account created",
+   text:"The server confirms the account was created and responds with a 201 Created status. It does not send a token yet — the user still needs to log in. Registration only proves you exist; login is what actually grants access.",
+   anim:'pkt-l',act:'201 CREATED',at:'server',
+   vis:{type:'resp',status:201,st:'Created',color:'#4f8ef7',rows:[{k:'message',v:'Account created!'},{k:'userId',v:'3'},{k:'note',v:'No token yet — must log in first'}]}},
+  {title:"Browser redirects to login",
+   text:"Your browser receives the success response and redirects you to the login page. Your account now exists permanently in the database, protected by a hashed password. Registration is complete.",
+   anim:'glow-ok',act:'ACCOUNT READY',at:'browser',
+   vis:{type:'redir',ico:'🎉',msg:'Account created successfully!',path:'/login',note:'Stored: hash only — not the password'}},
+]},
+
+login:{color:'mint',css:'#36d9a0',bc:'a-log',phases:[
+  {title:"You enter your email and password",
+   text:"You type your email and password into the login form and hit Sign In. Your browser holds these credentials momentarily — the goal is to prove to the server that you are who you say you are. This process is called Authentication.",
+   anim:'glow-left',act:'LOGIN ATTEMPT',at:'browser',
+   vis:{type:'form',fields:[{lbl:'Email',val:'sara@email.com',ico:'✉️'},{lbl:'Password',val:'••••••••••',ico:'🔒',msk:true}],sub:'Sign In →'}},
+  {title:"Browser sends credentials to the server",
+   text:"The browser sends the email and password to the server over encrypted HTTPS. The server needs to verify these credentials against what is stored in the database. Think of this as showing your ID card at the door.",
+   anim:'pkt-r',act:'CREDENTIALS SENT',at:'browser',
+   vis:{type:'req',method:'POST',path:'/api/auth/login',secure:true,rows:[{k:'email',v:'sara@email.com'},{k:'password',v:'mySecret123',sen:true}]}},
+  {title:"Server looks up the user",
+   text:"The server takes the email and searches the database for a matching record. If no user is found with that email, it immediately returns a 401 Unauthorized error. If a user is found, it moves to the next step — checking the password.",
+   anim:'glow-mid',act:'USER LOOKUP',at:'server',
+   vis:{type:'chk',checks:[{txt:'Email exists in database?',res:'sara@email.com — found ✓',s:'pass'},{txt:'Account is active?',res:'Yes ✓',s:'pass'},{txt:'Password match?',res:'Checking next…',s:'pend'}]}},
+  {title:"Server compares the password hash",
+   text:"The server hashes the password you typed and compares it against the stored hash. It never 'decrypts' the stored hash because hashing is one-way. If the hashes match, the password is correct.",
+   anim:'glow-db',act:'HASH VERIFIED',at:'db',
+   vis:{type:'dbt',tn:'users',action:'match',al:'MATCH ✓',cols:['id','name','email','password_hash'],
+     ex:[{id:1,name:'Ali Hassan',email:'ali@email.com',password_hash:'$2b$10$mKx...'},{id:2,name:'Noor Salem',email:'noor@email.com',password_hash:'$2b$10$pQz...'},{id:3,name:'Sara Ahmed',email:'sara@email.com',password_hash:'$2b$10$Kd3...'}],
+     hlId:3,hlCols:['password_hash'],mlbl:'matches ✓'}},
+  {title:"Server creates and sends a JWT token",
+   text:"Password verified! The server creates a JWT — a JSON Web Token. This is a digitally signed string containing your user ID and an expiry time. It is sent back to the browser so it can be used to prove identity on every future request.",
+   anim:'pkt-l',act:'JWT ISSUED',at:'server',
+   vis:{type:'jwt',parts:[{lbl:'Header',v:'eyJhbGci...',c:'#a78bfa',d:'Algorithm: HS256'},{lbl:'Payload',v:'eyJ1c2Vy...',c:'#36d9a0',d:'userId: 3 | exp: 24h'},{lbl:'Signature',v:'xQ7mK3...',c:'#4f8ef7',d:'Signed with SECRET_KEY'}]}},
+  {title:"Browser stores the JWT",
+   text:"The browser receives the JWT and stores it. Every future request to the server will include this token in the headers. Think of the JWT as a wristband at an event — you proved your identity once at the gate, now the wristband gets you everywhere.",
+   anim:'glow-ok',act:'TOKEN STORED',at:'browser',
+   vis:{type:'store',items:[{ico:'🗃️',k:'localStorage',lbl:'token',tv:'eyJhbGci...xQ7mK3pZ'}],note:'Sent with every future request as: Authorization: Bearer ...'}},
+]},
+
+protected:{color:'purple',css:'#a78bfa',bc:'a-pro',phases:[
+  {title:"You try to open a protected page",
+   text:"You navigate to a page that requires login — like a dashboard or profile. The browser automatically attaches the stored JWT to the request headers. Without a valid token, the server will refuse to respond. This is called a Protected Route.",
+   anim:'glow-left',act:'ROUTE REQUESTED',at:'browser',
+   vis:{type:'req',method:'GET',path:'/api/dashboard',secure:true,hdrs:[{k:'Authorization',v:'Bearer eyJhbGci...xQ7',tok:true}],note:'Token attached automatically — no action needed'}},
+  {title:"Request and token travel to the server",
+   text:"The browser sends the GET request to the server with the JWT in the Authorization header. The server has not verified anything yet — it has simply received the request and is about to inspect the token. Think of this as walking up to a bouncer and showing your wristband.",
+   anim:'pkt-r',act:'REQUEST + TOKEN SENT',at:'browser',
+   vis:{type:'req',method:'GET',path:'/api/dashboard',secure:true,hdrs:[{k:'Authorization',v:'Bearer eyJhbGci...xQ7',tok:true},{k:'Host',v:'yourapp.com'}]}},
+  {title:"Server verifies the JWT",
+   text:"The server extracts the token from the header and verifies it using its secret key. It checks two things: is the signature valid (was this token created by us?), and has it expired? If either check fails, it returns a 401 Unauthorized and the user is sent to the login page.",
+   anim:'glow-mid',act:'TOKEN VERIFIED',at:'server',
+   vis:{type:'chk',checks:[{txt:'Token signature is valid?',res:'Signed by our server ✓',s:'pass'},{txt:'Token has not expired?',res:'Valid for 18 more hours ✓',s:'pass'},{txt:'User ID extracted?',res:'userId: 3 → Sara Ahmed ✓',s:'pass'}]}},
+  {title:"Server fetches the user's data",
+   text:"Token is valid! The server uses the userId from the decoded token to look up the user's data in the database. It never asks for a password again — the token already proved who you are. This is how you stay logged in across page refreshes.",
+   anim:'glow-db',act:'DATA FETCHED',at:'db',
+   vis:{type:'dbt',tn:'users',action:'read',al:'READ',cols:['id','name','email','password_hash'],
+     ex:[{id:1,name:'Ali Hassan',email:'ali@email.com',password_hash:'$2b$10$mKx...'},{id:2,name:'Noor Salem',email:'noor@email.com',password_hash:'$2b$10$pQz...'},{id:3,name:'Sara Ahmed',email:'sara@email.com',password_hash:'$2b$10$Kd3...'}],
+     hlId:3,hlCols:['name','email']}},
+  {title:"Server sends back the protected data",
+   text:"The server returns the requested page data with a 200 OK. Only authenticated users with a valid token can receive this response. Anyone without a token — or with an expired one — would have received a 401 instead.",
+   anim:'pkt-l',act:'200 OK',at:'server',
+   vis:{type:'resp',status:200,st:'OK',color:'#a78bfa',rows:[{k:'user',v:'Sara Ahmed'},{k:'dashboard',v:'{ tasks: 12, messages: 3 }'},{k:'access',v:'Authorized ✓'}]}},
+  {title:"Browser renders the protected page",
+   text:"Your browser receives the protected data and renders the dashboard. You are in — because you had a valid token. This entire verification happens on every single request to a protected route, silently and automatically in the background.",
+   anim:'glow-ok',act:'ACCESS GRANTED',at:'browser',
+   vis:{type:'redir',ico:'✅',msg:'Dashboard loaded!',path:'/dashboard',note:'Token verified invisibly on every request'}},
+]},
+
+logout:{color:'red',css:'#f75c5c',bc:'a-out',phases:[
+  {title:"You click Logout",
+   text:"You click the Logout button. The goal now is to destroy the JWT so it can no longer be used to access protected routes. Logout is not a server-side deletion — JWTs are stateless, meaning the server did not store them. The browser holds the token, so the browser must destroy it.",
+   anim:'glow-left',act:'LOGOUT CLICKED',at:'browser',
+   vis:{type:'store',items:[{ico:'🗃️',k:'localStorage',lbl:'token',tv:'eyJhbGci...xQ7mK3pZ'}],note:'This token must be destroyed — goal of logout'}},
+  {title:"Browser notifies the server",
+   text:"The browser sends a logout request to the server, including the current token. While the server cannot truly invalidate a JWT (it is stateless), a well-built server can add the token to a blocklist or clear any server-side session data tied to this user.",
+   anim:'pkt-r',act:'LOGOUT REQUEST SENT',at:'browser',
+   vis:{type:'req',method:'POST',path:'/api/auth/logout',secure:true,hdrs:[{k:'Authorization',v:'Bearer eyJhbGci...xQ7',tok:true}],note:'Telling the server: this session is ending'}},
+  {title:"Server processes the logout",
+   text:"The server receives the request and adds the token to a short-lived blocklist — a list of tokens that should be rejected even if they are not yet expired. This is an extra layer of security to ensure the token truly cannot be reused.",
+   anim:'glow-mid',act:'TOKEN BLOCKLISTED',at:'server',
+   vis:{type:'blist',items:[{t:'eyJhbGci...aaa',blk:false},{t:'eyJhbGci...bbb',blk:false},{t:'eyJhbGci...xQ7',blk:true}]}},
+  {title:"Server clears any session data",
+   text:"If the app uses server-side sessions in addition to JWTs, the server deletes the session record from the database. This ensures no lingering session can be replayed. Think of it as the bouncer marking your wristband as void in the system.",
+   anim:'glow-db',act:'SESSION CLEARED',at:'db',
+   vis:{type:'dbt',tn:'sessions',action:'delete',al:'DELETED',cols:['id','user_id','token','expires_at'],
+     ex:[{id:101,user_id:1,token:'eyJhbGci...aaa',expires_at:'2026-03-11'},{id:102,user_id:2,token:'eyJhbGci...bbb',expires_at:'2026-03-11'},{id:103,user_id:3,token:'eyJhbGci...xQ7',expires_at:'2026-03-11'}],
+     hlId:103,hlCols:['token']}},
+  {title:"Server confirms: logged out",
+   text:"The server sends back a simple 200 OK confirming the logout was processed. There is no data to return — the goal was destruction, not retrieval. Now the browser must clean up its side.",
+   anim:'pkt-l',act:'200 OK',at:'server',
+   vis:{type:'resp',status:200,st:'OK',color:'#f75c5c',rows:[{k:'message',v:'Successfully logged out'},{k:'next',v:'Browser will now delete the token'}]}},
+  {title:"Browser destroys the token",
+   text:"The browser deletes the JWT from storage and redirects the user to the login page. From this moment, any request to a protected route will fail — the token is gone. Logout is complete. The session is over until the user logs in again.",
+   anim:'glow-ok',act:'TOKEN DESTROYED',at:'browser',
+   vis:{type:'store',empty:true,note:'Token deleted — all protected routes are now blocked'}},
+]},
+
+oauth:{color:'ob',css:'#4285f4',bc:'',phases:[
+  {title:"You click 'Sign in with Google'",
+   text:"Instead of typing a password, you click a button that hands off authentication to Google. This is OAuth — a system where a trusted third party (Google, GitHub, Apple) verifies your identity so your app never has to handle your password at all.",
+   anim:'glow-left',act:'OAUTH INITIATED',at:'browser',
+   vis:{type:'form',fields:[{lbl:'Your app',val:'yourapp.com',ico:'🌐'}],oBtn:true}},
+  {title:"Browser redirects to Google's login page",
+   text:"Your browser is sent to Google's own login page — you are no longer on your app's website. Your app passes along a redirect URL, a client ID, and a list of permissions it needs (called scopes). Google takes it from here.",
+   anim:'pkt-r',act:'REDIRECTED TO GOOGLE',at:'browser',
+   vis:{type:'ourl',base:'accounts.google.com/o/oauth2/auth',params:[{k:'client_id',v:'your-app-id'},{k:'redirect_uri',v:'app.com/callback'},{k:'scope',v:'email profile'},{k:'response_type',v:'code'}]}},
+  {title:"You log in on Google's page",
+   text:"You enter your Google credentials on Google's own page — your app never sees your Google password. Once verified, Google asks you to approve the permissions your app requested. This consent step is a core part of what makes OAuth trustworthy.",
+   anim:'glow-google',act:'GOOGLE VERIFIED',at:'googleauth',
+   vis:{type:'consent'}},
+  {title:"Google sends an authorization code to your app",
+   text:"Google redirects the browser back to your app with a short-lived authorization code in the URL. This code is not the access token — it is a one-time ticket that your server must exchange for a real token. It expires in seconds and can only be used once.",
+   anim:'pkt-l-oa',act:'AUTH CODE RECEIVED',at:'googleauth',
+   vis:{type:'acode',url:'app.com/callback',code:'4/0AY0e-g7xQz8b...',warn:'One-time code — expires in 60 seconds'}},
+  {title:"Your server exchanges the code for a token",
+   text:"Your server sends the authorization code to Google in exchange for an access token and an ID token. The ID token contains verified information about the user — their name, email, and Google ID. This exchange happens server-to-server, never in the browser.",
+   anim:'glow-mid',act:'TOKEN EXCHANGED',at:'server',
+   vis:{type:'exch',items:[{arr:'→',lbl:'Sent to Google',v:'Authorization code + client secret'},{arr:'←',lbl:'Received back',v:'id_token + access_token'},{arr:'✓',lbl:'ID token contains',v:'Sara Ahmed | sara@gmail.com'}]}},
+  {title:"Server verifies the token and creates a session",
+   text:"Your server verifies the ID token with Google to confirm it is genuine. It then checks if this Google account already has a user record in your database — if not, it creates one automatically. Finally it issues your app's own JWT, exactly like a normal login.",
+   anim:'glow-mid',act:'SESSION CREATED',at:'server',
+   vis:{type:'chk',checks:[{txt:'ID token is genuine?',res:'Verified with Google ✓',s:'pass'},{txt:'User exists in our database?',res:'Found → Sara Ahmed ✓',s:'pass'},{txt:'Our own JWT issued?',res:'Token signed & ready ✓',s:'pass'}]}},
+  {title:"Browser receives your app's JWT — logged in!",
+   text:"Your server sends back your app's own JWT, just like a normal login. The browser stores it and from this point forward the experience is identical — protected routes, token verification, and logout all work the same way. OAuth handled the hard part: proving identity without ever touching a password.",
+   anim:'glow-ok',act:'OAUTH COMPLETE',at:'browser',
+   vis:{type:'store',items:[{ico:'🗃️',k:'localStorage',lbl:'token',tv:'eyJhbGci...appJWT'}],note:"Google password: never seen by your app ✓"}},
+]}
+};
+
+// ══════════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════════
+let cs='register',cp=0,playing=true,timer=null,spd=1,isOA=false;
+
+// ══════════════════════════════════════════════════════
+// REFS
+// ══════════════════════════════════════════════════════
+const sBtns=document.querySelectorAll('.sbtn'),otog=document.getElementById('otog');
+const bPl=document.getElementById('bPl'),bBk=document.getElementById('bBk'),bFw=document.getElementById('bFw'),bRst=document.getElementById('bRst');
+const spdBtns=document.querySelectorAll('.spd');
+const drow=document.getElementById('drow'),plbl=document.getElementById('plbl'),pfill=document.getElementById('pfill');
+const pnum=document.getElementById('pnum'),ptitle=document.getElementById('ptitle'),ptext=document.getElementById('ptext'),visCont=document.getElementById('visCont');
+const aB=document.getElementById('aB'),aS=document.getElementById('aS'),aDB=document.getElementById('aDB'),aG=document.getElementById('aG');
+const pkt=document.getElementById('pkt');
+
+const ACTORS={browser:aB,server:aS,db:aDB,googleauth:aG};
+const STATS={browser:'stB',server:'stS',db:'stDB',googleauth:'stG'};
+const LBLS={browser:'lB',server:'lS',db:'lDB',googleauth:'lG'};
+const NOTIFS={browser:'nB',db:'nDB',googleauth:'nG'};
+
+// ══════════════════════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════════════════════
+function clearActors(){
+  [aB,aS,aDB,aG].forEach(e=>{e.className=e.className.split(' ').filter(c=>!c.startsWith('g-')&&c!=='proc').join(' ')});
+  Object.values(STATS).forEach(id=>document.getElementById(id).classList.remove('on'));
+  Object.values(LBLS).forEach(id=>{const e=document.getElementById(id);e.classList.remove('show')});
+  Object.values(NOTIFS).forEach(id=>{const e=document.getElementById(id);e.className='notif'});
+}
+function glow(id,cls,extra){
+  const e=ACTORS[id];if(!e)return;
+  e.classList.add('g-'+cls);if(extra)e.classList.add(extra);
+  document.getElementById(STATS[id]).classList.add('on');
+}
+function lbl(id,txt,c){
+  const e=document.getElementById(LBLS[id]);
+  e.textContent=txt;e.style.cssText=`background:${c}22;border:1px solid ${c}44;color:${c}`;
+  e.classList.add('show');
+}
+function notif(id,cc){
+  const e=document.getElementById(NOTIFS[id]);if(!e)return;
+  e.classList.add('show',cc);setTimeout(()=>e.className='notif',1800);
+}
+function ripple(el,c){
+  const r=document.createElement('div');r.className='ripple';r.style.borderColor=c;
+  el.appendChild(r);setTimeout(()=>r.remove(),1500);
+}
+function firePkt(dir,cc){
+  pkt.className='pkt '+cc;void pkt.offsetWidth;
+  pkt.classList.add(dir==='r'?'fr':'fl');
+  setTimeout(()=>{pkt.className='pkt '+cc},1350);
+}
+
+// ══════════════════════════════════════════════════════
+// VISUAL RENDERER
+// ══════════════════════════════════════════════════════
+function RV(v,ac){
+  if(!v)return '';
+
+  if(v.type==='form'){
+    const flds=v.fields.map(f=>`<div class="ff"><div class="fl">${f.lbl}</div><div class="fv${f.msk?' msk':''}">${f.ico} ${f.val}</div></div>`).join('');
+    const btn=v.oBtn
+      ?`<div class="oauth-btn-vis">🔵 Continue with Google</div>`
+      :`<div class="fsub" style="border-color:${ac}44;background:${ac}0f;color:${ac}">${v.sub}</div>`;
+    return `<div class="vc"><div class="vch"><span class="vci">📝</span><span class="vct">FORM DATA</span></div><div class="vcp">${flds}${btn}</div></div>`;
+  }
+
+  if(v.type==='req'){
+    const mc=v.method==='GET'?'GET':'POST';
+    const topRow=`<div style="display:flex;align-items:center;gap:8px"><span class="meth ${mc}">${v.method}</span><div class="hurl">${v.path}</div>${v.secure?'<span class="hbdg">HTTPS 🔒</span>':''}</div>`;
+    const hdrs=(v.hdrs||[]).map(h=>`<div class="kvr"><span class="kvk">${h.k}</span><span class="kvv${h.tok?' tok':''}">${h.v}</span></div>`).join('');
+    const rows=(v.rows||[]).map(r=>`<div class="kvr"><span class="kvk">${r.k}</span><span class="kvv${r.sen?' sen':''}">${r.sen?'🔒 '+r.v:r.v}</span></div>`).join('');
+    const note=v.note?`<div class="knote">ℹ️ ${v.note}</div>`:'';
+    return `<div class="vc"><div class="vch"><span class="vci">📡</span><span class="vct">HTTP REQUEST</span></div><div class="vcp">${topRow}${hdrs}${rows}${note}</div></div>`;
+  }
+
+  if(v.type==='resp'){
+    const sc=v.status;const c=sc>=200&&sc<300?v.color:'#f75c5c';
+    const rows=(v.rows||[]).map(r=>`<div class="kvr"><span class="kvk">${r.k}</span><span class="kvv">${r.v}</span></div>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">📨</span><span class="vct">SERVER RESPONSE</span></div><div class="vcp">
+      <div class="sbig" style="border:1px solid ${c}22;border-radius:8px;background:${c}0a">
+        <div class="scode" style="color:${c}">${sc}</div>
+        <div><div class="slbl">${v.st}</div><div class="ssub">Server response</div></div>
+      </div>${rows}</div></div>`;
+  }
+
+  if(v.type==='hash'){
+    return `<div class="vc"><div class="vch"><span class="vci">🔐</span><span class="vct">PASSWORD HASHING</span></div><div class="vcp">
+      <div class="hflow">
+        <div class="hbox"><div class="hblbl">Plain text input</div><div class="hbval" style="color:#f75c5c">${v.input}</div></div>
+        <div class="harr">→</div>
+        <div class="halgo" style="border-color:${ac}44"><div class="hanm" style="color:${ac}">${v.algo}</div><div class="hasub">one-way</div></div>
+        <div class="harr">→</div>
+        <div class="hbox"><div class="hblbl">Hash stored in DB</div><div class="hbval" style="color:#36d9a0;font-size:9px">${v.output}</div></div>
+      </div>
+      <div class="oneway">⚠️ Cannot be reversed — original password is gone forever</div>
+      <div class="kvr"><span class="kvk">Result</span><span class="kvv" style="color:#36d9a0">Safe to store in the database ✓</span></div>
+    </div></div>`;
+  }
+
+  if(v.type==='jwt'){
+    const pts=v.parts.map(p=>`<div class="jpt" style="background:${p.c}18;border:1px solid ${p.c}33"><div class="jptl" style="color:${p.c}">${p.lbl}</div><div class="jptv" style="color:${p.c}">${p.v}</div></div>`).join('<div class="jdot">.</div>');
+    const det=v.parts.map(p=>`<div class="jdr"><div class="jdk" style="color:${p.c}">${p.lbl}</div><div class="jdv">${p.d}</div></div>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🎫</span><span class="vct">JSON WEB TOKEN (JWT)</span></div><div class="vcp">
+      <div class="jpts" style="align-items:center">${pts}</div>
+      <div class="jdet">${det}</div>
+      <div class="kvr"><span class="kvk">Expires</span><span class="kvv">In 24 hours — then user must log in again</span></div>
+    </div></div>`;
+  }
+
+  if(v.type==='store'){
+    const note=v.note?`<div class="knote">ℹ️ ${v.note}</div>`:'';
+    if(v.empty)return `<div class="vc"><div class="vch"><span class="vci">🗃️</span><span class="vct">BROWSER STORAGE</span></div><div class="vcp"><div class="sempty">🗑️ Token deleted — storage is now empty</div>${note}</div></div>`;
+    const rows=(v.items||[]).map(it=>`<div class="str"><span style="font-size:11px">${it.ico}</span><span class="stk">${it.lbl}</span><span class="stv" style="color:${ac}">${it.tv}</span></div>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🗃️</span><span class="vct">BROWSER STORAGE</span></div><div class="vcp"><div class="stlbl">${(v.items[0]||{}).k||'localStorage'}</div>${rows}${note}</div></div>`;
+  }
+
+  if(v.type==='chk'){
+    const items=v.checks.map(c=>`<div class="chk ${c.s}"><div class="chkico">${c.s==='pass'?'✓':'…'}</div><div class="chktxt">${c.txt}</div><div class="chkres">${c.res}</div></div>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🔍</span><span class="vct">VERIFICATION</span></div><div class="vcp"><div class="chklist">${items}</div></div></div>`;
+  }
+
+  if(v.type==='blist'){
+    const items=v.items.map(it=>it.blk
+      ?`<div class="bli blk"><span class="bltok">${it.t}</span><span class="bltag">BLOCKED</span></div>`
+      :`<div class="bli"><span class="bltok">${it.t}</span><span style="margin-left:auto;font-size:7.5px;color:var(--muted)">old</span></div>`
+    ).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🚫</span><span class="vct">TOKEN BLOCKLIST</span></div><div class="vcp">
+      <div class="blist">${items}</div>
+      <div class="knote">ℹ️ Blocked tokens are rejected even before they expire</div>
+    </div></div>`;
+  }
+
+  if(v.type==='redir'){
+    const note=v.note?`<div class="kvr"><span class="kvk">Note</span><span class="kvv" style="color:${ac}">${v.note}</span></div>`:'';
+    return `<div class="vc"><div class="vch"><span class="vci">↗️</span><span class="vct">RESULT</span></div><div class="vcp">
+      <div class="redir"><div class="ricon">${v.ico}</div><div class="rmsg">${v.msg}</div><div class="rpath">→ ${v.path}</div></div>${note}
+    </div></div>`;
+  }
+
+  if(v.type==='ourl'){
+    const params=v.params.map((p,i)=>`<span class="upk">${i===0?'?':'&'}${p.k}=</span><span class="upv">${p.v}</span><br>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🔗</span><span class="vct">REDIRECT TO GOOGLE</span></div><div class="vcp">
+      <div class="ourl"><span class="ub">${v.base}</span><br>${params}</div>
+      <div class="knote">ℹ️ Leaving your app — going to Google's own domain</div>
+    </div></div>`;
+  }
+
+  if(v.type==='consent'){
+    return `<div class="vc"><div class="vch"><span class="vci">🔵</span><span class="vct">GOOGLE CONSENT SCREEN</span></div><div class="vcp" style="padding:0">
+      <div class="con">
+        <div class="contop"><div class="gg">G</div><div class="contitle">Sign in with Google</div></div>
+        <div class="conbody">
+          <div class="conapp">yourapp.com wants to access:</div>
+          <div class="conperms">
+            <div class="conperm"><div class="conpico">✉</div> Your email address</div>
+            <div class="conperm"><div class="conpico">👤</div> Your basic profile info</div>
+          </div>
+        </div>
+        <div class="conbtns"><button class="cbtn d">Cancel</button><button class="cbtn a">Allow</button></div>
+      </div>
+      <div class="knote" style="padding:7px 2px 0">ℹ️ Your app never sees your Google password</div>
+    </div></div>`;
+  }
+
+  if(v.type==='acode'){
+    return `<div class="vc"><div class="vch"><span class="vci">🎟️</span><span class="vct">AUTHORIZATION CODE RECEIVED</span></div><div class="vcp">
+      <div class="kvr"><span class="kvk">Returned URL</span><span class="kvv obu">${v.url}?code=...</span></div>
+      <div class="cbox"><div class="cblbl">One-time code</div><div class="cbval" style="color:var(--oauth-blue)">${v.code}</div></div>
+      <div class="cwarn">⚡ ${v.warn}</div>
+    </div></div>`;
+  }
+
+  if(v.type==='exch'){
+    const rows=v.items.map(it=>`<div class="exi">
+      <span class="exarr" style="color:${it.arr==='✓'?'#36d9a0':'#4285f4'}">${it.arr}</span>
+      <span class="exlbl">${it.lbl}</span>
+      <span class="exval">${it.v}</span>
+    </div>`).join('');
+    return `<div class="vc"><div class="vch"><span class="vci">🔄</span><span class="vct">TOKEN EXCHANGE</span></div><div class="vcp">
+      <div class="exfl">${rows}</div>
+      <div class="knote">ℹ️ Exchange is server-to-server — the browser never sees the secret</div>
+    </div></div>`;
+  }
+
+  if(v.type==='dbt'){
+    const badgeMap={insert:'ins',read:'rd',match:'mt',delete:'del'};
+    const bc=badgeMap[v.action]||'rd';
+    let tbody='';
+    (v.ex||[]).forEach(row=>{
+      const isHl=v.hlId&&row.id===v.hlId&&v.action!=='insert';
+      const isDel=isHl&&v.action==='delete';
+      const rc=isDel?'dr-del':isHl?'dr-hl':'dr-dim';
+      const cells=v.cols.map(col=>{
+        const val=String(row[col]??'');
+        const isCHl=isHl&&(v.hlCols||[]).includes(col);
+        let inner=val;
+        if(isCHl&&v.mlbl)inner=`<span class="cmatch">${val}<span class="mbdg">${v.mlbl}</span></span>`;
+        const sty=isCHl?`style="color:${ac}"`:'';
+        return `<td class="${isCHl?'chl':''}" ${sty}>${inner}</td>`;
+      }).join('');
+      tbody+=`<tr class="${rc}">${cells}</tr>`;
+    });
+    if(v.action==='insert'&&v.nr){
+      const cells=v.cols.map(col=>`<td style="color:${ac}">${v.nr[col]??''}</td>`).join('');
+      tbody+=`<tr class="dr-new">${cells}</tr>`;
+    }
+    const hlStyle=v.hlId&&v.action!=='delete'?`<style>.dr-hl::after{background:${ac}}</style>`:'';
+    return `${hlStyle}<div class="dtw">
+      <div class="dth"><span style="font-size:12px">🗄️</span><span class="dtn">${v.tn}</span><span class="dbdg ${bc}">${v.al}</span></div>
+      <div class="dtg"><table><thead><tr>${v.cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${tbody}</tbody></table></div>
+    </div>`;
+  }
+
+  return '';
+}
+
+// ══════════════════════════════════════════════════════
+// ANIMATIONS
+// ══════════════════════════════════════════════════════
+function runAnim(ph){
+  const a=ph.anim,cc=S[cs].color,css=S[cs].css,at=ph.at;
+  if(a==='glow-left'){glow('browser',cc);ripple(aB,css);lbl(at,ph.act,css);}
+  else if(a==='glow-ok'){glow('browser','ok');ripple(aB,'#36d9a0');notif('browser',cc);lbl(at,ph.act,css);}
+  else if(a==='pkt-r'){
+    document.getElementById(STATS.browser).classList.add('on');
+    setTimeout(()=>{firePkt('r',cc);setTimeout(()=>glow('server',cc,'proc'),800)},200);
+    lbl(at,ph.act,css);
+  }
+  else if(a==='pkt-l'){
+    document.getElementById(STATS.server).classList.add('on');
+    setTimeout(()=>{firePkt('l',cc);setTimeout(()=>{glow('browser',cc);notif('browser',cc)},800)},200);
+    lbl(at,ph.act,css);
+  }
+  else if(a==='pkt-l-oa'){
+    document.getElementById(STATS.googleauth).classList.add('on');
+    setTimeout(()=>{firePkt('l','ob');setTimeout(()=>{glow('browser','ob');notif('browser','oauth')},800)},200);
+    lbl(at,ph.act,css);
+  }
+  else if(a==='glow-mid'){glow('server',cc,'proc');ripple(aS,css);lbl(at,ph.act,css);}
+  else if(a==='glow-db'){glow('db',cc);ripple(aDB,css);notif('db',cc);lbl(at,ph.act,css);}
+  else if(a==='glow-google'){glow('googleauth','ob','proc');ripple(aG,'#4285f4');lbl(at,ph.act,css);}
+}
+
+// ══════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════
+function renderPhase(idx){
+  const sc=S[cs],ph=sc.phases[idx];if(!ph)return;
+  clearActors();
+  const css=sc.css,n=sc.phases.length;
+  plbl.textContent=`PHASE ${idx+1}/${n}`;
+  pfill.style.width=((idx+1)/n*100)+'%';pfill.style.background=css;
+  document.querySelectorAll('.pdot').forEach((d,i)=>{
+    d.style.background=i<=idx?css:'';d.style.borderColor=i<=idx?css:'';
+    d.style.boxShadow=i===idx?`0 0 6px ${css}`:'';
+  });
+  pnum.textContent=`PHASE ${idx+1}`;pnum.style.color=css;pnum.style.borderColor=css+'44';
+  ptitle.textContent=ph.title;ptext.textContent=ph.text;
+  visCont.style.animation='none';void visCont.offsetWidth;visCont.style.animation='';
+  visCont.innerHTML=RV(ph.vis,css);
+  document.getElementById('pscroll').scrollTop=0;
+  runAnim(ph);
+}
+
+// ══════════════════════════════════════════════════════
+// DOTS
+// ══════════════════════════════════════════════════════
+function buildDots(){
+  drow.innerHTML='';
+  S[cs].phases.forEach((_,i)=>{
+    const d=document.createElement('div');d.className='dot pdot';
+    d.addEventListener('click',()=>goTo(i));drow.appendChild(d);
+  });
+}
+
+// ══════════════════════════════════════════════════════
+// NAV
+// ══════════════════════════════════════════════════════
+function sched(){
+  clearTimeout(timer);const n=S[cs].phases.length;
+  if(cp<n-1){timer=setTimeout(()=>{if(playing){cp++;renderPhase(cp);sched()}},2800/spd);}
+  else{playing=false;bPl.textContent='▶';}
+}
+function goTo(idx){const n=S[cs].phases.length;if(idx<0||idx>=n)return;cp=idx;renderPhase(cp);if(playing)sched();}
+function setS(name){
+  clearTimeout(timer);cs=name;cp=0;playing=true;bPl.textContent='⏸';
+  sBtns.forEach(b=>b.classList.remove('a-reg','a-log','a-pro','a-out'));
+  if(name!=='oauth'){const b=document.querySelector(`[data-s="${name}"]`);if(b)b.classList.add(S[name].bc);}
+  buildDots();renderPhase(0);sched();
+}
+function enOA(){isOA=true;otog.classList.add('on');document.getElementById('dbW').style.display='none';document.getElementById('oW').style.display='flex';document.querySelectorAll('.oleg').forEach(e=>e.style.display='flex');sBtns.forEach(b=>b.classList.add('dis'));setS('oauth');}
+function disOA(){isOA=false;otog.classList.remove('on');document.getElementById('dbW').style.display='flex';document.getElementById('oW').style.display='none';document.querySelectorAll('.oleg').forEach(e=>e.style.display='none');sBtns.forEach(b=>b.classList.remove('dis'));setS('register');}
+
+// ══════════════════════════════════════════════════════
+// EVENTS
+// ══════════════════════════════════════════════════════
+sBtns.forEach(b=>b.addEventListener('click',()=>{if(!isOA)setS(b.dataset.s)}));
+otog.addEventListener('click',()=>isOA?disOA():enOA());
+bPl.addEventListener('click',()=>{playing=!playing;bPl.textContent=playing?'⏸':'▶';if(playing){const n=S[cs].phases.length;if(cp>=n-1){cp=0;renderPhase(0);}sched();}else clearTimeout(timer);});
+bRst.addEventListener('click',()=>{clearTimeout(timer);cp=0;playing=true;bPl.textContent='⏸';renderPhase(0);sched();});
+bBk.addEventListener('click',()=>{clearTimeout(timer);if(cp>0){cp--;renderPhase(cp);if(playing)sched();}});
+bFw.addEventListener('click',()=>{clearTimeout(timer);const n=S[cs].phases.length;if(cp<n-1){cp++;renderPhase(cp);if(playing)sched();}});
+spdBtns.forEach(b=>b.addEventListener('click',()=>{spd=parseFloat(b.dataset.sp);spdBtns.forEach(x=>x.classList.remove('on'));b.classList.add('on');if(playing)sched();}));
+
+setS('register');
+</script>
+</body>
+</html>

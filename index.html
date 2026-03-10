@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Web Dev Explainers · Weeks 1–5</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #06070f;
+      --surface: #0e1020;
+      --surface2: #161829;
+      --border: #1e2240;
+      --text: #e8eaf6;
+      --text-mid: #9ca3af;
+      --text-dim: #6b7280;
+      --blue: #4f8ef7;
+      --mint: #36d9a0;
+      --amber: #f5a623;
+      --purple: #a78bfa;
+      --red: #f75c5c;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at top, #121429 0%, #06070f 55%, #020308 100%);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .header-main {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .series-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: var(--text-mid);
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(22, 24, 41, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .series-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 6px var(--mint);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    h1 {
+      font-size: clamp(22px, 3.8vw, 32px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    h1 span {
+      background: linear-gradient(135deg, #4f8ef7, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--text-mid);
+      max-width: 520px;
+    }
+
+    .status-pill {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .status-pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--blue);
+      box-shadow: 0 0 6px var(--blue);
+    }
+
+    /* Intro strip */
+    .intro-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 16px 0 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .intro-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    .intro-indicator {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    /* Week grid */
+    .week-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 6px;
+    }
+
+    @media (max-width: 960px) {
+      .week-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .status-pill {
+        align-self: flex-start;
+      }
+      .week-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .week-card {
+      position: relative;
+      border-radius: 16px;
+      background: radial-gradient(circle at top left, rgba(79, 142, 247, 0.16), transparent 55%), var(--surface);
+      border: 1px solid var(--border);
+      padding: 14px 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      overflow: hidden;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.22s ease, background 0.25s ease;
+    }
+
+    .week-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: radial-gradient(circle at 10% -10%, rgba(255, 255, 255, 0.06), transparent 55%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .week-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.85), 0 0 32px rgba(79, 142, 247, 0.25);
+      border-color: rgba(148, 163, 184, 0.5);
+    }
+
+    .week-card:hover::before {
+      opacity: 1;
+    }
+
+    .week-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .week-label {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+      color: var(--text-dim);
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .week-emoji {
+      font-size: 18px;
+    }
+
+    .week-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin-top: 2px;
+    }
+
+    .week-topic {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+
+    .week-body {
+      font-size: 12px;
+      color: var(--text-mid);
+      line-height: 1.6;
+      min-height: 40px;
+    }
+
+    .week-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .week-tag {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: var(--text-dim);
+      background: rgba(15, 23, 42, 0.9);
+    }
+
+    .week-preview {
+      margin-top: 8px;
+      border-radius: 12px;
+      background: radial-gradient(circle at top, rgba(15, 23, 42, 1), rgba(15, 23, 42, 0.6));
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      padding: 10px 10px 9px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+
+    .preview-dots {
+      display: flex;
+      gap: 4px;
+    }
+
+    .preview-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .preview-pill {
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.4);
+    }
+
+    .preview-mini-stage {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .preview-pill-text {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .preview-caption {
+      font-size: 11px;
+      color: var(--text-mid);
+      line-height: 1.4;
+    }
+
+    .preview-pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--mint);
+      box-shadow: 0 0 8px var(--mint);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+
+    .week-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .week-link {
+      font-family: 'DM Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      border-radius: 999px;
+      padding: 6px 12px;
+      border: 1px solid rgba(148, 163, 184, 0.5);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.2s ease, transform 0.18s ease, border-color 0.2s ease;
+    }
+
+    .week-card:hover .week-link {
+      background: linear-gradient(135deg, rgba(79, 142, 247, 0.6), rgba(54, 217, 160, 0.7));
+      border-color: transparent;
+      transform: translateY(-1px);
+    }
+
+    .week-meta {
+      font-family: 'DM Mono', monospace;
+      font-size: 9px;
+      color: var(--text-dim);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.7); }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header>
+      <div class="header-main">
+        <span class="series-badge">
+          <span class="series-dot"></span>
+          WEEK 1–5 · INTERACTIVE EXPLAINERS
+        </span>
+        <div>
+          <h1><span>How the Web Thinks</span> — from AI to Payments</h1>
+          <p class="subtitle">
+            A five-part, fully interactive series that visually explains how modern web apps
+            talk to AI models, APIs, databases, auth systems, and payment gateways — step by step.
+          </p>
+        </div>
+      </div>
+      <div class="status-pill">
+        <span class="status-pill-dot"></span>
+        Live Demos · Beginner‑Friendly
+      </div>
+    </header>
+
+    <section class="intro-strip">
+      <div class="intro-chip">
+        <span class="intro-indicator" style="background: var(--blue); box-shadow: 0 0 6px var(--blue);"></span>
+        Week 1: AI · Tokens · Probabilities
+      </div>
+      <div class="intro-chip">
+        <span class="intro-indicator" style="background: var(--mint); box-shadow: 0 0 6px var(--mint);"></span>
+        Week 2–3: APIs & Databases in Motion
+      </div>
+      <div class="intro-chip">
+        <span class="intro-indicator" style="background: var(--purple); box-shadow: 0 0 6px var(--purple);"></span>
+        Week 4: Auth · JWTs · OAuth
+      </div>
+      <div class="intro-chip">
+        <span class="intro-indicator" style="background: var(--amber); box-shadow: 0 0 6px var(--amber);"></span>
+        Week 5: Realistic Payment Flows
+      </div>
+    </section>
+
+    <section class="week-grid" aria-label="Week demos">
+      <!-- Week 1 -->
+      <article class="week-card" data-href="Week1-AI/index.html">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Week 1 · AI Foundations</div>
+            <div class="week-title">How Does AI Actually Work?</div>
+          </div>
+          <div class="week-emoji">🤖</div>
+        </div>
+        <p class="week-body">
+          Watch your prompt turn into tokens, probabilities, and a streaming response.
+          Perfect for building intuition about what LLMs are really doing under the hood.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">Prompt → Tokens</span>
+          <span class="week-tag">Next‑Word Probabilities</span>
+          <span class="week-tag">Streaming Output</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:#ef4444;"></span>
+              <span class="preview-dot" style="background:#f97316;"></span>
+              <span class="preview-dot" style="background:#22c55e;"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Prompt → Tokens → Output</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              “What color is the sky?” becomes colorful token blocks,
+              probability bars, and a word‑by‑word answer you can watch appear.
+            </div>
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                Typing response…
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week1-AI/index.html">
+            Open Week 1
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Beginner · AI mental model</div>
+        </div>
+      </article>
+
+      <!-- Week 2 -->
+      <article class="week-card" data-href="Week2-API/index.html" style="background:
+        radial-gradient(circle at top left, rgba(54, 217, 160, 0.18), transparent 55%),
+        var(--surface);">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Week 2 · APIs</div>
+            <div class="week-title">How APIs Work</div>
+          </div>
+          <div class="week-emoji">🔄</div>
+        </div>
+        <p class="week-body">
+          Step through GET, POST, PUT, DELETE, and an AI‑powered flow, watching packets
+          travel between browser, server, database, OpenRouter, and the AI model.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">GET · POST · PUT · DELETE</span>
+          <span class="week-tag">Client ↔ Server ↔ DB</span>
+          <span class="week-tag">AI via OpenRouter</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:var(--mint);"></span>
+              <span class="preview-dot" style="background:var(--blue);"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Browser → Server → DB</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              Glowing packets race across a track as each HTTP method runs:
+              request out, database work, and a notification bubble when the
+              response lands back in the browser.
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                Status: interactive
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week2-API/index.html">
+            Open Week 2
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Beginner–Intermediate · APIs</div>
+        </div>
+      </article>
+
+      <!-- Week 3 -->
+      <article class="week-card" data-href="Week3-Data/index.html" style="background:
+        radial-gradient(circle at top left, rgba(167, 139, 250, 0.16), transparent 55%),
+        var(--surface);">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Week 3 · Data & SQL</div>
+            <div class="week-title">How Databases Work</div>
+          </div>
+          <div class="week-emoji">💾</div>
+        </div>
+        <p class="week-body">
+          Visualize INSERT, SELECT, UPDATE, DELETE plus relationships like
+          one‑to‑many and many‑to‑many, with rows lighting up as data moves.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">CRUD</span>
+          <span class="week-tag">Primary &amp; Foreign Keys</span>
+          <span class="week-tag">Joins &amp; Relations</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:var(--blue);"></span>
+              <span class="preview-dot" style="background:var(--mint);"></span>
+              <span class="preview-dot" style="background:var(--amber);"></span>
+              <span class="preview-dot" style="background:var(--red);"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Rows lighting up</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              Watch specific rows dim, glow, insert, update, or delete as you
+              advance through each phase — like watching SQL come to life.
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                DB status: interactive
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week3-Data/index.html">
+            Open Week 3
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Intermediate · Databases</div>
+        </div>
+      </article>
+
+      <!-- Week 4 -->
+      <article class="week-card" data-href="Week4-Auth/index.html" style="background:
+        radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 55%),
+        var(--surface);">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Week 4 · Auth</div>
+            <div class="week-title">How Auth Works</div>
+          </div>
+          <div class="week-emoji">🔐</div>
+        </div>
+        <p class="week-body">
+          Follow registration, login, protected routes, logout, and OAuth as
+          tokens, hashes, and JWTs move between browser, server, DB, and Google.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">Password Hashing</span>
+          <span class="week-tag">JWT &amp; Local Storage</span>
+          <span class="week-tag">OAuth / Google</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:var(--purple);"></span>
+              <span class="preview-dot" style="background:var(--mint);"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Browser · Server · Google</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              Actor cards glow as tokens travel between the browser, your
+              backend, the database, and Google’s OAuth screens.
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                Token: valid
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week4-Auth/index.html">
+            Open Week 4
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Intermediate · Auth &amp; Security</div>
+        </div>
+      </article>
+
+      <!-- Week 5 -->
+      <article class="week-card" data-href="Week5-Payment/index.html" style="background:
+        radial-gradient(circle at top left, rgba(245, 158, 11, 0.14), transparent 55%),
+        var(--surface);">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Week 5 · Payments</div>
+            <div class="week-title">Money in Motion — How Payments Work</div>
+          </div>
+          <div class="week-emoji">💳</div>
+        </div>
+        <p class="week-body">
+          Trace a payment from checkout to bank authorization and webhooks,
+          including sandbox vs live mode, and graceful handling of failures.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">Checkout &amp; Tokens</span>
+          <span class="week-tag">Webhooks</span>
+          <span class="week-tag">Declines &amp; Errors</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:var(--blue);"></span>
+              <span class="preview-dot" style="background:var(--mint);"></span>
+              <span class="preview-dot" style="background:var(--amber);"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Sandbox‑safe flows</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              Animated cards, banks, and receipts show exactly what happens
+              when a charge succeeds, fails, or triggers a webhook.
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                Status: sandbox ready
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week5-Payment/index.html">
+            Open Week 5
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Intermediate · Payments</div>
+        </div>
+      </article>
+
+      <!-- Placeholder / future week slot -->
+      <article class="week-card" data-href="#" style="opacity: 0.7; cursor: default;">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">Coming Soon</div>
+            <div class="week-title">Your Next Deep‑Dive</div>
+          </div>
+          <div class="week-emoji">✨</div>
+        </div>
+        <p class="week-body">
+          Reserve this slot for your next interactive explainer — real‑time,
+          animated, and designed for clarity.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">Week 6+</span>
+          <span class="week-tag">To be announced</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:var(--purple);"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Future topic</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div class="preview-caption">
+              Use this space to explore another system in the same visual,
+              step‑by‑step style.
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">
+              <span class="preview-pulse-dot"></span>
+              <span style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                Idea: TBD
+              </span>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <div class="week-meta">Sketch · Not linked yet</div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    // Make entire card clickable, respecting real week links only
+    document.querySelectorAll('.week-card').forEach(card => {
+      const href = card.getAttribute('data-href');
+      if (!href || href === '#') return;
+      card.addEventListener('click', (e) => {
+        // Let the inner anchor handle its own click
+        const anchor = e.target.closest('a');
+        if (anchor) return;
+        window.location.href = href;
+      });
+    });
+  </script>
+</body>
+</html>
+

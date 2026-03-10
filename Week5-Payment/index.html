@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How Payments Work — Week 5</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>
+
+  💳</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#06070f;--s1:#0d0f1e;--s2:#131526;--s3:#1a1d30;
+  --brd:#1e2240;--brd2:#252848;
+  --txt:#e8eaf6;--muted:#4a5278;--muted2:#6b75a0;
+  --blue:#4f8ef7;--mint:#36d9a0;--purple:#a78bfa;--red:#f75c5c;--amber:#f5a623;
+  --fh:'Syne',sans-serif;--fm:'DM Mono',monospace;
+  --ac:#4f8ef7;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:var(--fh);min-height:100vh;overflow-x:hidden}
+body::after{content:'';position:fixed;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='4'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='.035'/%3E%3C/svg%3E");pointer-events:none;z-index:0}
+.w{max-width:1240px;margin:0 auto;padding:0 24px;position:relative;z-index:1}
+
+/* HEADER */
+header{padding:28px 0 18px;border-bottom:1px solid var(--brd);margin-bottom:0}
+.hdr{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.wtag{font-family:var(--fm);font-size:10px;letter-spacing:.18em;color:var(--muted2);border:1px solid var(--brd2);padding:4px 11px;border-radius:4px;text-transform:uppercase;margin-bottom:8px;display:inline-block}
+h1{font-size:clamp(19px,3.5vw,31px);font-weight:800;letter-spacing:-.025em;line-height:1}
+.livpill{display:flex;align-items:center;gap:7px;font-family:var(--fm);font-size:11px;color:var(--mint);border:1px solid rgba(54,217,160,.2);background:rgba(54,217,160,.05);padding:6px 14px;border-radius:20px}
+.ld{width:6px;height:6px;background:var(--mint);border-radius:50%;animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.6)}}
+
+/* SCENARIO BAR */
+.sbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--brd)}
+.sbtn{font-family:var(--fm);font-size:11px;font-weight:500;letter-spacing:.07em;padding:7px 15px;border-radius:7px;border:1px solid var(--brd);background:var(--s1);color:var(--muted2);cursor:pointer;transition:all .2s;text-transform:uppercase}
+.sbtn:hover{color:var(--txt);border-color:var(--brd2)}
+.sbtn.active[data-s="checkout"]{color:var(--blue);border-color:rgba(79,142,247,.4);background:rgba(79,142,247,.08);box-shadow:0 0 16px rgba(79,142,247,.12)}
+.sbtn.active[data-s="webhook"] {color:var(--mint);border-color:rgba(54,217,160,.4);background:rgba(54,217,160,.08);box-shadow:0 0 16px rgba(54,217,160,.12)}
+.sbtn.active[data-s="failed"]  {color:var(--red);border-color:rgba(247,92,92,.4);background:rgba(247,92,92,.08);box-shadow:0 0 16px rgba(247,92,92,.12)}
+.divr{width:1px;height:26px;background:var(--brd);margin:0 3px}
+
+/* SANDBOX TOGGLE */
+.sbt{display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;padding:7px 15px;border-radius:7px;border:1px solid var(--brd);background:var(--s1);transition:all .2s}
+.sbt:hover{border-color:rgba(245,166,35,.25)}
+.sbt.on{border-color:rgba(245,166,35,.4);background:rgba(245,166,35,.07);box-shadow:0 0 14px rgba(245,166,35,.1)}
+.trk{width:32px;height:18px;background:var(--brd);border-radius:9px;position:relative;transition:background .25s;flex-shrink:0}
+.sbt.on .trk{background:var(--amber)}
+.knob{position:absolute;top:2px;left:2px;width:14px;height:14px;background:#fff;border-radius:50%;transition:transform .25s;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+.sbt.on .knob{transform:translateX(14px)}
+.tlbl{font-family:var(--fm);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted2);transition:color .2s}
+.sbt.on .tlbl{color:var(--amber)}
+.sbbanner{display:none;align-items:center;gap:9px;padding:10px 18px;background:rgba(245,166,35,.07);border:1px solid rgba(245,166,35,.22);border-radius:8px;font-family:var(--fm);font-size:12px;color:var(--amber);margin:14px 0 0}
+.sbbanner.show{display:flex}
+
+/* MAIN GRID */
+.main{display:grid;grid-template-columns:1fr 390px;gap:20px;margin-top:20px;align-items:start}
+@media(max-width:920px){.main{grid-template-columns:1fr}}
+
+/* STAGE */
+.stage{background:var(--s1);border:1px solid var(--brd);border-radius:16px;padding:24px 20px 20px;position:relative;overflow:hidden}
+.stage::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac);opacity:.7;transition:background .4s}
+.actors{display:grid;grid-template-columns:1fr 60px 1fr;gap:0;align-items:start;min-height:185px}
+
+/* ACTOR */
+.actor{background:var(--s2);border:1px solid var(--brd);border-radius:12px;padding:16px 12px 14px;text-align:center;position:relative;transition:box-shadow .35s,border-color .35s}
+.actor.lit{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),0 0 28px rgba(79,142,247,.2),0 0 60px rgba(79,142,247,.07)}
+.actor.win{border-color:var(--mint);box-shadow:0 0 0 1px var(--mint),0 0 28px rgba(54,217,160,.18)}
+.actor.err{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 0 28px rgba(247,92,92,.18)}
+.scanl{position:absolute;inset:0;border-radius:12px;background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(255,255,255,.01) 3px,rgba(255,255,255,.01) 4px);pointer-events:none;opacity:0;transition:opacity .3s}
+.actor.lit .scanl{opacity:1}
+.sdot{position:absolute;top:10px;right:10px;width:7px;height:7px;border-radius:50%;background:var(--brd2);transition:background .3s}
+.actor.lit .sdot{background:var(--ac);animation:sdp .9s ease-in-out infinite}
+.actor.win .sdot{background:var(--mint);animation:none}
+.actor.err .sdot{background:var(--red);animation:none}
+@keyframes sdp{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.6)}}
+.notif{position:absolute;top:-11px;right:-9px;width:22px;height:22px;border-radius:50%;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#000;opacity:0;transform:scale(0);transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:10}
+.actor.win .notif{opacity:1;transform:scale(1)}
+.aico{width:44px;height:44px;border-radius:10px;background:var(--s3);border:1px solid var(--brd2);display:flex;align-items:center;justify-content:center;margin:0 auto 9px;font-size:20px;transition:all .3s}
+.actor.lit .aico{background:rgba(79,142,247,.1);border-color:var(--ac)}
+.aname{font-size:13px;font-weight:700;letter-spacing:-.01em;margin-bottom:2px;display:flex;align-items:center;justify-content:center;gap:6px}
+.arole{font-family:var(--fm);font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
+.albl{font-family:var(--fm);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:3px 8px;border-radius:4px;margin-top:9px;opacity:0;transition:opacity .3s;background:rgba(79,142,247,.08);color:var(--ac);border:1px solid rgba(79,142,247,.18)}
+.actor.lit .albl,.actor.win .albl,.actor.err .albl{opacity:1}
+.actor.win .albl{color:var(--mint);background:rgba(54,217,160,.08);border-color:rgba(54,217,160,.2)}
+.actor.err .albl{color:var(--red);background:rgba(247,92,92,.08);border-color:rgba(247,92,92,.2)}
+.tbadge{display:none;font-family:var(--fm);font-size:9px;color:var(--amber);border:1px solid rgba(245,166,35,.35);background:rgba(245,166,35,.1);padding:2px 6px;border-radius:3px;letter-spacing:.08em}
+body.sbx .tbadge{display:inline-block}
+
+/* TRACK */
+.trmid{position:relative;display:flex;align-items:flex-start;justify-content:center;padding-top:38px}
+.hline{width:100%;height:2px;background:var(--brd);position:relative;overflow:visible}
+.rcol{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.vconn{width:2px;height:28px;background:var(--brd);margin:0 auto;position:relative;overflow:visible}
+
+/* PACKETS */
+.pkt{position:absolute;width:10px;height:10px;border-radius:50%;background:var(--ac);box-shadow:0 0 8px var(--ac),0 0 16px rgba(79,142,247,.3);z-index:30;pointer-events:none}
+.phlr{top:50%;transform:translateY(-50%);animation:mvr .85s cubic-bezier(.4,0,.2,1) forwards}
+.phrl{top:50%;transform:translateY(-50%);right:0;animation:mvl .85s cubic-bezier(.4,0,.2,1) forwards}
+.pvdn{left:50%;transform:translateX(-50%);animation:mvd .85s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes mvr{0%{left:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{left:100%;opacity:0}}
+@keyframes mvl{0%{right:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{right:100%;opacity:0}}
+@keyframes mvd{0%{top:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:100%;opacity:0}}
+
+/* PROGRESS & CONTROLS */
+.progwrap{margin-top:16px}
+.pbarbg{height:3px;background:var(--brd);border-radius:2px;overflow:hidden;margin-bottom:10px}
+.pbar{height:100%;background:var(--ac);border-radius:2px;transition:width .4s cubic-bezier(.4,0,.2,1),background .3s;width:0%}
+.dots{display:flex;gap:6px;flex-wrap:wrap}
+.dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--brd);cursor:pointer;transition:all .2s;background:transparent;flex-shrink:0}
+.dot:hover{transform:scale(1.35)}
+.ctrls{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:14px}
+.cbtn{font-family:var(--fm);font-size:11px;padding:7px 13px;border-radius:7px;border:1px solid var(--brd);background:var(--s2);color:var(--muted2);cursor:pointer;transition:all .2s;letter-spacing:.04em}
+.cbtn:hover{color:var(--txt);border-color:var(--brd2)}
+.cbtn.pri{color:var(--ac);border-color:rgba(79,142,247,.3);background:rgba(79,142,247,.08)}
+.spdg{display:flex;align-items:center;gap:4px;margin-left:auto}
+.spdlbl{font-family:var(--fm);font-size:10px;color:var(--muted);margin-right:4px}
+.spdb{font-family:var(--fm);font-size:10px;padding:5px 9px;border-radius:5px;border:1px solid var(--brd);background:var(--s2);color:var(--muted);cursor:pointer;transition:all .2s}
+.spdb.on{color:var(--txt);border-color:var(--brd2);background:var(--s3)}
+
+/* LEGEND */
+.legend{background:var(--s1);border:1px solid var(--brd);border-radius:12px;padding:14px 18px;margin-top:18px;display:flex;gap:18px;flex-wrap:wrap;align-items:center}
+.legttl{font-family:var(--fm);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);flex-basis:100%;margin-bottom:-4px}
+.legitem{display:flex;align-items:center;gap:7px;font-size:12px;color:rgba(232,234,246,.55)}
+.legdot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.legsb{display:none}
+body.sbx .legsb{display:flex}
+
+/* EXPLAIN PANEL */
+.expanel{background:var(--s1);border:1px solid var(--brd);border-radius:16px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.expanel::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--ac);opacity:.7;transition:background .4s}
+.visstage{height:220px;background:var(--s2);border-bottom:1px solid var(--brd);position:relative;overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.extxt{padding:20px 22px}
+.phhdr{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.phnum{font-family:var(--fm);font-size:11px;letter-spacing:.1em;text-transform:uppercase;transition:color .3s}
+.phtitle{font-size:15px;font-weight:700;letter-spacing:-.015em;line-height:1.3;margin-bottom:8px}
+.phbody{font-size:12.5px;line-height:1.75;color:rgba(232,234,246,.62);font-weight:400}
+.fin{animation:fin .3s ease}
+@keyframes fin{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* ══════════════════════════════════════════
+   VISUAL COMPONENTS
+   ══════════════════════════════════════════ */
+
+/* Product Grid */
+.vshop{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:14px;width:100%;position:relative}
+.vprod{background:var(--s3);border:1px solid var(--brd2);border-radius:8px;padding:10px 6px;text-align:center;transition:all .25s}
+.vprod.hi{border-color:var(--ac);background:rgba(79,142,247,.07);transform:translateY(-2px);box-shadow:0 4px 16px rgba(79,142,247,.18)}
+.vthmb{width:36px;height:28px;border-radius:5px;margin:0 auto 6px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.vpname{font-size:10px;font-weight:600;margin-bottom:3px}
+.vpprice{font-family:var(--fm);font-size:10px;color:var(--ac)}
+.cursor{width:9px;height:9px;background:var(--ac);border-radius:50%;box-shadow:0 0 8px var(--ac);position:absolute;animation:cur 2.4s ease-in-out infinite;pointer-events:none;z-index:5}
+@keyframes cur{0%,100%{transform:translate(50px,25px)}35%{transform:translate(115px,50px)}70%{transform:translate(70px,100px)}}
+
+/* Cart */
+.vcart{width:100%;padding:14px 18px;display:flex;flex-direction:column}
+.carthdr{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.cartttl{font-size:13px;font-weight:700}
+.cartbadge{font-family:var(--fm);font-size:10px;background:var(--ac);color:#fff;border-radius:10px;padding:2px 8px}
+.ci{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--brd)}
+.ci:last-of-type{border-bottom:none}
+.ciico{font-size:15px;width:26px;height:26px;background:var(--s3);border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ciname{font-size:11px;font-weight:600;flex:1}
+.ciqty{font-family:var(--fm);font-size:10px;color:var(--muted2)}
+.cip{font-family:var(--fm);font-size:11px;color:var(--ac);font-weight:500}
+.carttotal{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--brd2)}
+.ctlbl{font-size:12px;font-weight:700}
+.ctamt{font-family:var(--fm);font-size:14px;color:var(--mint);font-weight:500}
+
+/* Checkout Form */
+.vcko{width:100%;padding:14px 18px}
+.ckottl{font-size:12px;font-weight:700;margin-bottom:11px;display:flex;align-items:center;gap:7px}
+.ckrow{margin-bottom:8px}
+.cklbl{font-family:var(--fm);font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted2);margin-bottom:4px}
+.ckfld{background:var(--s3);border:1px solid var(--brd2);border-radius:6px;padding:7px 11px;font-family:var(--fm);font-size:11px;color:rgba(232,234,246,.7);display:flex;align-items:center;gap:8px}
+.ckfld.act{border-color:var(--ac);box-shadow:0 0 0 1px rgba(79,142,247,.3)}
+.caret{width:1px;height:13px;background:var(--ac);animation:car .8s step-end infinite;flex-shrink:0}
+@keyframes car{0%,100%{opacity:1}50%{opacity:0}}
+.ck2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ckbtn{width:100%;background:var(--ac);border:none;border-radius:7px;padding:10px;color:#fff;font-family:var(--fh);font-size:12px;font-weight:700;cursor:pointer;margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;transition:filter .2s}
+.ckbtn:hover{filter:brightness(1.12)}
+
+/* Credit Card */
+.vccwrap{padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.cc{width:224px;height:138px;border-radius:14px;background:linear-gradient(135deg,#1a2a6c 0%,#2d3a8c 55%,#1a3580 100%);border:1px solid rgba(255,255,255,.08);padding:16px;position:relative;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
+.cc::before{content:'';position:absolute;top:-50px;right:-50px;width:150px;height:150px;border-radius:50%;background:rgba(255,255,255,.03)}
+.ccchip{width:30px;height:22px;background:linear-gradient(135deg,#d4af37,#f0c860);border-radius:4px;margin-bottom:14px;display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;position:relative;z-index:1}
+.ccchip div{background:rgba(0,0,0,.25);border-radius:1px}
+.ccbrand{position:absolute;top:13px;right:14px;font-size:18px;z-index:1;opacity:.9}
+.ccnum{font-family:var(--fm);font-size:12px;letter-spacing:.18em;color:rgba(255,255,255,.85);margin-bottom:10px;position:relative;z-index:1;display:flex;gap:8px}
+.ccg{color:rgba(255,255,255,.85)}
+.ccbot{display:flex;justify-content:space-between;align-items:flex-end;position:relative;z-index:1}
+.ccname{font-size:9px;color:rgba(255,255,255,.65);letter-spacing:.05em;font-weight:600}
+.ccexp{font-family:var(--fm);font-size:9px;color:rgba(255,255,255,.5)}
+.cclbl{font-family:var(--fm);font-size:10px;color:var(--muted2);text-align:center}
+.cclbl span{color:var(--ac)}
+.sblabel{position:absolute;top:7px;left:8px;font-family:var(--fm);font-size:9px;background:var(--amber);color:#000;padding:2px 7px;border-radius:3px;letter-spacing:.05em;font-weight:600;display:none;z-index:2}
+body.sbx .sblabel{display:block}
+
+/* Token */
+.vtokwrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;width:100%;height:100%}
+.tokflow{display:flex;align-items:center;gap:8px}
+.toksrc{display:flex;flex-direction:column;align-items:center;gap:5px;opacity:.4}
+.tokarr{font-size:16px;color:var(--ac);animation:ta 1.1s ease-in-out infinite}
+@keyframes ta{0%,100%{opacity:.4;transform:translateX(0)}50%{opacity:1;transform:translateX(3px)}}
+.tokchip{background:linear-gradient(135deg,#0f1a2e,#1a2a48);border:1.5px solid var(--ac);border-radius:10px;padding:9px 14px;display:flex;align-items:center;gap:8px;box-shadow:0 0 18px rgba(79,142,247,.22)}
+.tokid{font-family:var(--fm);font-size:10px;color:var(--ac);letter-spacing:.07em}
+.toklbl{font-family:var(--fm);font-size:9px;text-transform:uppercase;letter-spacing:.12em;color:var(--muted2)}
+.tokwhy{font-size:11px;color:rgba(232,234,246,.48);text-align:center;max-width:240px;line-height:1.55}
+.tokwhy span{color:var(--mint)}
+
+/* Validation Checklist */
+.vchk{width:100%;padding:16px 20px;display:flex;flex-direction:column}
+.chkttl{font-size:12px;font-weight:700;margin-bottom:13px;display:flex;align-items:center;gap:7px}
+.chkrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--brd)}
+.chkrow:last-child{border-bottom:none}
+.chkico{width:21px;height:21px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;transition:all .3s}
+.chkico.ok{background:rgba(54,217,160,.13);color:var(--mint);border:1px solid rgba(54,217,160,.28)}
+.chkico.sp{background:rgba(79,142,247,.13);color:var(--blue);border:1px solid rgba(79,142,247,.28);animation:spn .8s linear infinite}
+@keyframes spn{to{transform:rotate(360deg)}}
+.chktxt{font-size:11px;color:rgba(232,234,246,.68);flex:1}
+.chkval{font-family:var(--fm);font-size:10px;color:var(--mint)}
+
+/* Gateway Processing */
+.vgw{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px}
+.gwring{width:68px;height:68px;border-radius:50%;border:3px solid var(--brd);border-top-color:var(--ac);animation:gws 1.2s linear infinite;position:relative;display:flex;align-items:center;justify-content:center}
+@keyframes gws{to{transform:rotate(360deg)}}
+.gwinner{position:absolute;width:48px;height:48px;border-radius:50%;background:var(--s3);border:1px solid var(--brd2);display:flex;align-items:center;justify-content:center;font-size:20px}
+.gwsteps{display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+.gwstep{font-family:var(--fm);font-size:10px;color:var(--muted2);display:flex;align-items:center;gap:6px;transition:color .3s}
+.gwstep.done{color:var(--mint)}
+.gwstep.act{color:var(--ac)}
+.gwdot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+/* Bank */
+.vbank{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.bankico{font-size:36px;animation:bglow 1.6s ease-in-out infinite}
+@keyframes bglow{0%,100%{filter:drop-shadow(0 0 10px rgba(54,217,160,.4))}50%{filter:drop-shadow(0 0 22px rgba(54,217,160,.65))}}
+.bankico.bad{animation:bglow2 1.2s ease-in-out infinite}
+@keyframes bglow2{0%,100%{filter:drop-shadow(0 0 10px rgba(247,92,92,.4))}50%{filter:drop-shadow(0 0 22px rgba(247,92,92,.65))}}
+.bankname{font-family:var(--fm);font-size:11px;color:var(--muted2);letter-spacing:.1em;text-transform:uppercase}
+.bankbadge{padding:8px 20px;border-radius:30px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;margin-top:4px}
+.bankbadge.ok{background:rgba(54,217,160,.1);border:1.5px solid rgba(54,217,160,.32);color:var(--mint)}
+.bankbadge.no{background:rgba(247,92,92,.1);border:1.5px solid rgba(247,92,92,.32);color:var(--red)}
+.banksub{font-family:var(--fm);font-size:10px;color:var(--muted);text-align:center;line-height:1.6}
+
+/* Receipt */
+.vrecwrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:12px}
+.receipt{background:var(--s3);border:1px solid var(--brd2);border-radius:10px;width:196px;padding:15px;position:relative;overflow:hidden}
+.receipt::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--mint)}
+.rechdr{text-align:center;margin-bottom:11px}
+.reccheck{width:30px;height:30px;border-radius:50%;background:rgba(54,217,160,.13);border:1.5px solid var(--mint);display:flex;align-items:center;justify-content:center;margin:0 auto 6px;color:var(--mint);font-size:15px}
+.rectitle{font-size:11px;font-weight:700;color:var(--mint)}
+.recamt{font-family:var(--fm);font-size:18px;font-weight:500;color:var(--txt);text-align:center;margin-bottom:11px}
+.recrow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--brd);font-size:10px}
+.recrow:last-child{border-bottom:none}
+.reck{color:var(--muted2);font-family:var(--fm)}
+.recv{color:rgba(232,234,246,.68);font-family:var(--fm)}
+
+/* Error */
+.verr{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:16px}
+.errico{width:54px;height:54px;border-radius:50%;background:rgba(247,92,92,.09);border:2px solid rgba(247,92,92,.32);display:flex;align-items:center;justify-content:center;font-size:22px}
+.errtitle{font-size:14px;font-weight:700;color:var(--red);text-align:center}
+.errsub{font-size:11px;color:rgba(232,234,246,.45);text-align:center;line-height:1.55;max-width:220px}
+.errretry{padding:7px 20px;border-radius:20px;border:1px solid rgba(247,92,92,.32);background:rgba(247,92,92,.07);font-family:var(--fm);font-size:10px;color:var(--red);letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:all .2s}
+.errretry:hover{background:rgba(247,92,92,.14)}
+
+/* Webhook */
+.vwh{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+.whenv{font-size:30px;animation:envb .9s ease-in-out infinite}
+@keyframes envb{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.wharrow{display:flex;align-items:center;gap:4px}
+.whdash{height:2px;background:var(--ac);border-radius:1px;animation:whd .8s ease-in-out infinite alternate;width:30px}
+@keyframes whd{from{width:20px}to{width:40px}}
+.whhead{font-size:14px;color:var(--ac)}
+.whpayload{background:var(--s3);border:1px solid var(--brd2);border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:5px;margin-top:2px}
+.whrow{display:flex;gap:8px;align-items:center;font-size:10px}
+.whk{font-family:var(--fm);color:var(--muted2)}
+.whv{font-family:var(--fm);color:var(--mint)}
+
+
+</style>
+</head>
+<body>
+<div class="w">
+
+  <!-- HEADER -->
+  <header>
+    <div class="hdr">
+      <div>
+        <div class="wtag">Week 5</div>
+        <h1>Money in Motion — How Payments Work</h1>
+      </div>
+      <div class="livpill"><div class="ld"></div>Interactive Demo</div>
+    </div>
+  </header>
+
+  <!-- SCENARIO BAR -->
+  <div class="sbar">
+    <button class="sbtn active" data-s="checkout">🛒 Shopping Flow</button>
+    <button class="sbtn" data-s="webhook">🔔 Webhook</button>
+    <button class="sbtn" data-s="failed">✕ Failed Payment</button>
+    <div class="divr"></div>
+    <div class="sbt" id="sbt">
+      <div class="trk"><div class="knob"></div></div>
+      <span class="tlbl">Sandbox / Test Mode</span>
+    </div>
+  </div>
+  <div class="sbbanner" id="sbbanner">🧪 Sandbox Mode — No real money moves. Safe to test all flows.</div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- LEFT -->
+    <div>
+      <div class="stage" id="stage">
+        <div class="actors">
+          <div>
+            <div class="actor" id="aL">
+              <div class="scanl"></div><div class="sdot"></div><div class="notif">✓</div>
+              <div class="aico">🖥️</div>
+              <div class="aname">Your Browser <span class="tbadge">TEST</span></div>
+              <div class="arole">The Customer</div>
+              <div class="albl" id="lblL">—</div>
+            </div>
+          </div>
+          <div class="trmid"><div class="hline" id="trk"></div></div>
+          <div>
+            <div class="rcol">
+              <div class="actor" id="aM">
+                <div class="scanl"></div><div class="sdot"></div><div class="notif">✓</div>
+                <div class="aico">⚙️</div>
+                <div class="aname">Your Server <span class="tbadge">TEST</span></div>
+                <div class="arole">Merchant Backend</div>
+                <div class="albl" id="lblM">—</div>
+              </div>
+              <div class="vconn" id="vc"></div>
+              <div class="actor" id="aR">
+                <div class="scanl"></div><div class="sdot"></div><div class="notif">✓</div>
+                <div class="aico">💳</div>
+                <div class="aname">Payment Gateway <span class="tbadge">TEST</span></div>
+                <div class="arole">Stripe · Upayments</div>
+                <div class="albl" id="lblR">—</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="progwrap">
+        <div class="pbarbg"><div class="pbar" id="pb"></div></div>
+        <div class="dots" id="dts"></div>
+      </div>
+
+      <div class="ctrls">
+        <button class="cbtn" id="bR">↺ Restart</button>
+        <button class="cbtn" id="bB">← Back</button>
+        <button class="cbtn pri" id="bP">⏸ Pause</button>
+        <button class="cbtn" id="bF">Next →</button>
+        <div class="spdg">
+          <span class="spdlbl">SPEED</span>
+          <button class="spdb" data-v="0.5">0.5×</button>
+          <button class="spdb on" data-v="1">1×</button>
+          <button class="spdb" data-v="2">2×</button>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="legttl">Legend</div>
+        <div class="legitem"><div class="legdot" style="background:var(--blue);box-shadow:0 0 5px var(--blue)"></div>Shopping flow</div>
+        <div class="legitem"><div class="legdot" style="background:var(--mint);box-shadow:0 0 5px var(--mint)"></div>Webhook / Success</div>
+        <div class="legitem"><div class="legdot" style="background:var(--red);box-shadow:0 0 5px var(--red)"></div>Declined</div>
+        <div class="legitem legsb"><div class="legdot" style="background:var(--amber);box-shadow:0 0 5px var(--amber)"></div>Test / Sandbox</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Explanation Panel -->
+    <div>
+      <div class="expanel" id="ep">
+        <div class="visstage" id="vs"></div>
+        <div class="extxt">
+          <div class="phhdr"><span class="phnum" id="phn">Phase 1</span></div>
+          <div class="phtitle" id="pht">Loading…</div>
+          <div class="phbody" id="phb"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════
+     VISUAL HTML BUILDERS (via JS)
+     ══════════════════════════════════ -->
+<script>
+
+// ─── VISUAL BUILDERS ──────────────────────────────────────────────────────────
+
+const VIS = {
+
+  shop(sb){
+    return `<div class="vshop">
+      <div class="vprod hi"><div class="vthmb" style="background:rgba(79,142,247,.1)">👟</div><div class="vpname">Sneakers</div><div class="vpprice">25.000 KWD</div></div>
+      <div class="vprod"><div class="vthmb" style="background:rgba(167,139,250,.1)">🎧</div><div class="vpname">Headphones</div><div class="vpprice">18.500 KWD</div></div>
+      <div class="vprod"><div class="vthmb" style="background:rgba(54,217,160,.1)">⌚</div><div class="vpname">Watch</div><div class="vpprice">45.000 KWD</div></div>
+      <div class="vprod"><div class="vthmb" style="background:rgba(245,166,35,.1)">📱</div><div class="vpname">Phone Case</div><div class="vpprice">3.500 KWD</div></div>
+      <div class="vprod"><div class="vthmb" style="background:rgba(247,92,92,.1)">🎮</div><div class="vpname">Controller</div><div class="vpprice">12.000 KWD</div></div>
+      <div class="vprod"><div class="vthmb" style="background:rgba(79,142,247,.07)">💻</div><div class="vpname">Laptop Stand</div><div class="vpprice">8.000 KWD</div></div>
+      <div class="cursor"></div>
+    </div>`;
+  },
+
+  cart(sb){
+    return `<div class="vcart">
+      <div class="carthdr"><span style="font-size:19px">🛒</span><div class="cartttl">Your Cart</div><div class="cartbadge">2 items</div></div>
+      <div class="ci"><div class="ciico">👟</div><div class="ciname">Sneakers <span style="font-size:9px;color:var(--muted2)">· Size 42</span></div><div class="ciqty">×1</div><div class="cip">25.000</div></div>
+      <div class="ci"><div class="ciico">🎧</div><div class="ciname">Headphones</div><div class="ciqty">×1</div><div class="cip">18.500</div></div>
+      <div class="carttotal"><div class="ctlbl">Total</div><div class="ctamt">43.500 KWD</div></div>
+    </div>`;
+  },
+
+  form(sb){
+    return `<div class="vcko">
+      <div class="ckottl">🔒 Secure Checkout</div>
+      <div class="ckrow"><div class="cklbl">Cardholder Name</div><div class="ckfld"><span>Ahmed Al-Rashidi</span></div></div>
+      <div class="ckrow"><div class="cklbl">Card Number</div><div class="ckfld act"><span style="flex:1">${sb?'4242 4242 4242 4242':'4242 4242 4242 ████'}</span><div class="caret"></div></div></div>
+      <div class="ck2">
+        <div class="ckrow"><div class="cklbl">Expiry</div><div class="ckfld"><span>12 / 26</span></div></div>
+        <div class="ckrow"><div class="cklbl">CVV</div><div class="ckfld"><span>● ● ●</span></div></div>
+      </div>
+      <button class="ckbtn">🔒 Pay 43.500 KWD</button>
+    </div>`;
+  },
+
+  card(sb){
+    return `<div class="vccwrap">
+      <div class="cc">
+        <div class="sblabel">TEST CARD</div>
+        <div class="ccchip"><div></div><div></div><div></div><div></div></div>
+        <div class="ccbrand">💳</div>
+        <div class="ccnum">
+          <span class="ccg">4242</span>
+          <span class="ccg">${sb?'4242':'••••'}</span>
+          <span class="ccg">${sb?'4242':'••••'}</span>
+          <span class="ccg">${sb?'4242':'••••'}</span>
+        </div>
+        <div class="ccbot">
+          <div><div style="font-family:var(--fm);font-size:7px;color:rgba(255,255,255,.4);margin-bottom:2px">VALID THRU</div><div class="ccexp">12 / 26</div></div>
+          <div class="ccname">AHMED AL-RASHIDI</div>
+        </div>
+      </div>
+      <div class="cclbl">Card details are <span>never sent directly</span> to your server</div>
+    </div>`;
+  },
+
+  token(sb){
+    return `<div class="vtokwrap">
+      <div class="tokflow">
+        <div class="toksrc"><div style="font-size:26px">💳</div><div class="toklbl">Raw Card</div></div>
+        <div class="tokarr">→</div>
+        <div style="font-size:20px;animation:ta 1s ease-in-out infinite">🔐</div>
+        <div class="tokarr">→</div>
+        <div style="display:flex;flex-direction:column;align-items:center;gap:5px">
+          <div class="tokchip">
+            <div style="font-size:16px">🛡️</div>
+            <div>
+              <div class="tokid">${sb?'tok_test_abc123':'tok_abc123xyz'}</div>
+              <div class="toklbl" style="margin-top:2px">Safe Token</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tokwhy">The real card number is swapped for a <span>one-time token</span> — harmless to anyone who intercepts it</div>
+    </div>`;
+  },
+
+  validate(sb){
+    return `<div class="vchk">
+      <div class="chkttl">⚙️ Server Validation</div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Token received safely</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Items in stock</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Amount matches cart</div><div class="chkval">43.500 KWD</div></div>
+      <div class="chkrow"><div class="chkico sp">↻</div><div class="chktxt">Sending to gateway…</div><div class="chkval" style="color:var(--blue)">WAIT</div></div>
+    </div>`;
+  },
+
+  gateway(sb){
+    return `<div class="vgw">
+      <div style="position:relative;width:68px;height:68px">
+        <div class="gwring"><div class="gwinner">💳</div></div>
+      </div>
+      <div class="gwsteps">
+        <div class="gwstep done"><div class="gwdot"></div>Charge request received</div>
+        <div class="gwstep done"><div class="gwdot"></div>Token verified</div>
+        <div class="gwstep act"><div class="gwdot"></div>Contacting your bank…</div>
+        <div class="gwstep"><div class="gwdot"></div>Awaiting authorization</div>
+      </div>
+    </div>`;
+  },
+
+  bankOK(sb){
+    return `<div class="vbank">
+      <div class="bankico">🏦</div>
+      <div class="bankname">Customer's Bank</div>
+      <div class="bankbadge ok">✓ Authorized</div>
+      <div class="banksub">Card valid · Funds available<br>Transaction approved instantly</div>
+    </div>`;
+  },
+
+  bankNo(sb){
+    return `<div class="vbank">
+      <div class="bankico bad">🏦</div>
+      <div class="bankname">Customer's Bank</div>
+      <div class="bankbadge no">✕ Declined</div>
+      <div class="banksub" style="color:rgba(247,92,92,.6)">Reason: Insufficient funds<br>No money was taken</div>
+    </div>`;
+  },
+
+  receipt(sb){
+    const oid = sb ? 'ORD-TEST-9182' : 'ORD-9182';
+    const cid = sb ? 'ch_test_1Nx…' : 'ch_1NxK7z…';
+    return `<div class="vrecwrap">
+      <div class="receipt">
+        <div class="rechdr">
+          <div class="reccheck">✓</div>
+          <div class="rectitle">Payment Successful</div>
+        </div>
+        <div class="recamt">43.500 KWD</div>
+        <div class="recrow"><div class="reck">Order</div><div class="recv">${oid}</div></div>
+        <div class="recrow"><div class="reck">Status</div><div class="recv" style="color:var(--mint)">Paid ✓</div></div>
+        <div class="recrow"><div class="reck">Charge ID</div><div class="recv" style="font-size:9px">${cid}</div></div>
+        <div class="recrow" style="border:none"><div class="reck">Est. Delivery</div><div class="recv">3–5 days</div></div>
+      </div>
+    </div>`;
+  },
+
+  error(sb){
+    return `<div class="verr">
+      <div class="errico">✕</div>
+      <div class="errtitle">Payment Declined</div>
+      <div class="errsub">Your card was declined.<br>Please check your balance or try a different card.</div>
+      <div class="errretry">↺ Try Again</div>
+    </div>`;
+  },
+
+  webhook(sb){
+    return `<div class="vwh">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="font-size:18px">💳</div>
+        <div class="wharrow"><div class="whdash"></div><div class="whhead">→</div></div>
+        <div class="whenv">📨</div>
+        <div class="wharrow"><div class="whdash"></div><div class="whhead">→</div></div>
+        <div style="font-size:18px">⚙️</div>
+      </div>
+      <div class="whpayload">
+        <div class="whrow"><div class="whk">event:</div><div class="whv">payment.succeeded</div></div>
+        <div class="whrow"><div class="whk">amount:</div><div class="whv">43.500 KWD</div></div>
+        <div class="whrow"><div class="whk">status:</div><div class="whv">paid ✓</div></div>
+        ${sb?`<div class="whrow"><div class="whk">livemode:</div><div class="whv" style="color:var(--amber)">false (test)</div></div>`:''}
+      </div>
+    </div>`;
+  },
+
+
+  dbUpdate(sb){
+    const oid = sb ? 'ORD-TEST-9182' : 'ORD-9182';
+    return `<div class="vchk">
+      <div class="chkttl">🗃️ Database Updated</div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Order ${oid} found</div><div class="chkval">FOUND</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Status → <span style="color:var(--mint)">paid</span></div><div class="chkval">SAVED</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Charge ID saved</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">200 OK sent to gateway</div><div class="chkval">DONE</div></div>
+    </div>`;
+  },
+
+  sig(sb){
+    return `<div class="vchk">
+      <div class="chkttl">🔐 Signature Verification</div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Webhook received</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico sp">↻</div><div class="chktxt">Checking secret signature…</div><div class="chkval" style="color:var(--blue)">CHECK</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Signature matches</div><div class="chkval">VALID ✓</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Not a fake / attacker</div><div class="chkval">TRUSTED</div></div>
+    </div>`;
+  },
+
+  validateFail(sb){
+    return `<div class="vchk">
+      <div class="chkttl">⚙️ Server Processing</div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Token received</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico ok">✓</div><div class="chktxt">Order validated</div><div class="chkval">OK</div></div>
+      <div class="chkrow"><div class="chkico sp">↻</div><div class="chktxt">Forwarding to gateway…</div><div class="chkval" style="color:var(--blue)">WAIT</div></div>
+      <div class="chkrow"><div class="chkico ok" style="background:rgba(247,92,92,.1);color:var(--red);border-color:rgba(247,92,92,.3)">✕</div><div class="chktxt">Gateway returned error</div><div class="chkval" style="color:var(--red)">ERROR</div></div>
+    </div>`;
+  },
+
+};
+
+// ─── SCENARIO DATA ─────────────────────────────────────────────────────────────
+
+const SCENARIOS = {
+
+checkout: { color:'#4f8ef7', phases:[
+  { title:"Browsing the Shop",
+    body:"The customer opens your website and scrolls through products. They can see listings, prices, and descriptions. This is the frontend of your app — the visual layer running inside their browser. No payment has happened yet.",
+    vis:'shop', anim:'glow-left', lL:'BROWSING', lM:null, lR:null },
+
+  { title:"Adding Items to Cart",
+    body:"The customer clicks 'Add to Cart' on the items they want. The cart updates instantly — no page reload needed. The selected items are stored temporarily in the browser. This is called state: temporary information the browser holds while you're on the page.",
+    vis:'cart', anim:'glow-left', lL:'CART UPDATED', lM:null, lR:null },
+
+  { title:"Going to Checkout",
+    body:"The customer clicks 'Checkout'. A secure page opens with a payment form. The 🔒 padlock in the URL bar means this connection is encrypted with HTTPS — nobody can eavesdrop on what's typed here. This security layer is non-negotiable for payments.",
+    vis:'form', anim:'glow-left', lL:'CHECKOUT PAGE', lM:null, lR:null },
+
+  { title:"Entering Card Details",
+    body:"The customer types their card number, expiry, and CVV. Here is the most important rule in payments: your server should never see these raw card numbers. A special script from the payment gateway runs invisibly in the browser — it handles the card before anything is sent.",
+    vis:'card', anim:'glow-left', lL:'CARD ENTERED', lM:null, lR:null },
+
+  { title:"Card is Tokenized — The Safety Swap",
+    body:"The gateway's script swaps the real card number for a token — a one-time stand-in code that means nothing to anyone who intercepts it. Think of it like a coat-check ticket: the ticket represents your coat, but is worthless without the real coat-check system. Your server only ever receives this safe token.",
+    vis:'token', anim:'packet-right', lL:null, lM:'TOKEN RECEIVED', lR:null },
+
+  { title:"Your Server Validates the Order",
+    body:"Your server receives the token and performs its own checks before charging anyone: Is the item in stock? Is the price what it should be? Is the customer logged in? Only after all checks pass does the server reach out to the payment gateway to actually charge the card.",
+    vis:'validate', anim:'glow-middle', lL:null, lM:'VALIDATING…', lR:null },
+
+  { title:"Gateway Processes the Charge",
+    body:"Your server sends the token and amount to the payment gateway. The gateway is the specialist middleman between your store and the customer's bank. It knows the bank's language, manages the security, and handles the communication on your behalf.",
+    vis:'gateway', anim:'glow-right', lL:null, lM:null, lR:'PROCESSING…' },
+
+  { title:"Bank Approves the Transaction",
+    body:"The gateway contacts the customer's bank. The bank runs its own checks: Is the card valid? Has it expired? Are there enough funds? Is it flagged as suspicious? If everything checks out, the bank sends an authorization signal back to the gateway. This entire check happens in under a second.",
+    vis:'bankOK', anim:'glow-right', lL:null, lM:null, lR:'BANK APPROVED' },
+
+  { title:"Confirmation Travels Back",
+    body:"The gateway tells your server: 'Charge approved!' It includes a unique Charge ID — a permanent reference number your server saves to the database. This ID is how you track, verify, and manage this payment forever. Without saving it, you can't issue refunds later.",
+    vis:'receipt', anim:'packet-left', lL:null, lM:'CHARGE SAVED', lR:null },
+
+  { title:"Customer Sees Their Receipt",
+    body:"Your server tells the browser: 'Payment successful!' The browser shows the customer a receipt with their order number and total. The money is now in motion — the gateway will transfer the funds to your bank account within 1–3 business days.",
+    vis:'receipt', anim:'glow-left', lL:'ORDER CONFIRMED', lM:null, lR:null, win:true },
+]},
+
+webhook: { color:'#36d9a0', phases:[
+  { title:"Something Happens at the Gateway",
+    body:"An important event fires on the gateway's side — a payment succeeds, a subscription renews, or a dispute is opened. Your server had nothing to do with this event. The gateway needs a way to automatically notify you. That mechanism is called a Webhook.",
+    vis:'webhook', anim:'glow-right', lL:null, lM:null, lR:'EVENT FIRED' },
+
+  { title:"Gateway Calls Your Server",
+    body:"The gateway sends a notification to a special URL on your server that you registered in advance — your webhook endpoint. Think of it as the gateway phoning you to say 'Hey, something just happened on my end!' Your server is now the receiver, not the one initiating the request.",
+    vis:'webhook', anim:'packet-right', lL:null, lM:'WEBHOOK RECEIVED', lR:null },
+
+  { title:"Your Server Verifies the Signature",
+    body:"Before trusting the notification, your server checks a secret digital signature that came with it. Only the real gateway knows this signature — if it matches, you know the notification is genuine. This step protects you from attackers pretending to be the gateway.",
+    vis:'sig', anim:'glow-middle', lL:null, lM:'VERIFIED ✓', lR:null },
+
+  { title:"Database Gets Updated",
+    body:"Signature checks out — this event is real. Your server updates the order in the database, marking it as paid. This step is critical: your database is the single source of truth for your app. Without this update, your app would never know the payment actually worked.",
+    vis:'dbUpdate', anim:'glow-middle', lL:null, lM:'DB UPDATED', lR:null },
+
+  { title:"Server Sends 200 Back",
+    body:"Your server immediately replies '200 OK' to the gateway — this means 'Message received, all good.' If your server doesn't respond with 200, the gateway assumes something went wrong and will resend the same notification again and again. Always respond 200 first, then do the heavy work.",
+    vis:'webhook', anim:'packet-left', lL:null, lM:'200 OK SENT', lR:null },
+
+  { title:"Order Fulfillment is Automatic",
+    body:"With the database updated, your app springs into action: a confirmation email is sent, the product access is unlocked, and the warehouse is notified — all triggered automatically by one webhook. No manual work, no delay. This is the power of event-driven architecture.",
+    vis:'receipt', anim:'glow-left', lL:'ORDER FULFILLED', lM:null, lR:null, win:true },
+]},
+
+
+failed: { color:'#f75c5c', phases:[
+  { title:"Customer Submits Payment",
+    body:"The customer fills in their card details and hits Pay. Everything looks normal on their end. But the bank is about to decline this transaction — maybe insufficient funds, maybe the card is expired. The customer doesn't know this yet. The form looks exactly like a successful checkout.",
+    vis:'card', anim:'glow-left', lL:'SUBMITTED', lM:null, lR:null },
+
+  { title:"Token Created — Same as Always",
+    body:"The browser tokenizes the card exactly as it would for any successful payment. At this stage nothing is wrong — the token is created correctly. The failure hasn't happened yet. It will come from the bank's response, not from your code.",
+    vis:'token', anim:'packet-right', lL:null, lM:'TOKEN RECEIVED', lR:null },
+
+  { title:"Server Forwards the Charge",
+    body:"Your server validates the order and sends the charge to the gateway — everything done correctly. Your server has no idea the payment will fail. The outcome is entirely up to the bank. This is important: a declined payment is not a bug in your code.",
+    vis:'validateFail', anim:'glow-middle', lL:null, lM:'FORWARDED', lR:null },
+
+  { title:"Bank Says No",
+    body:"The gateway contacts the bank — and the bank declines. The bank sends back a short decline code: 'insufficient_funds', 'card_expired', or similar. The gateway translates this into an error response and sends it back to your server. No money moved at any point.",
+    vis:'bankNo', anim:'glow-right', lL:null, lM:null, lR:'BANK DECLINED' },
+
+  { title:"Your Server Handles the Error",
+    body:"The gateway tells your server: 'Charge failed.' Your server must handle this gracefully — log the error, don't crash, and prepare a clear message for the customer. No order was created. No charge exists. This is called error handling, and it's a normal part of building payment flows.",
+    vis:'validateFail', anim:'packet-left', lL:null, lM:'ERROR HANDLED', lR:null },
+
+  { title:"Customer Sees a Friendly Message",
+    body:"The browser shows a simple message: 'Your card was declined — please try a different card.' We never show raw bank error codes — that would confuse the customer. The checkout form stays open so they can try again. No order was created. No money was taken.",
+    vis:'error', anim:'glow-left', lL:'ERROR SHOWN', lM:null, lR:null, err:true },
+]},
+
+};
+
+// ─── STATE ─────────────────────────────────────────────────────────────────────
+
+let S={s:'checkout',p:0,playing:true,speed:1,sandbox:false,timer:null};
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+
+function setAC(c){
+  document.documentElement.style.setProperty('--ac',c);
+  document.getElementById('stage').style.setProperty('--ac',c);
+  document.getElementById('ep').style.setProperty('--ac',c);
+}
+
+function clearAll(){
+  ['aL','aM','aR'].forEach(id=>{
+    const el=document.getElementById(id);
+    el.classList.remove('lit','win','err');
+  });
+  document.getElementById('trk').querySelectorAll('.pkt').forEach(p=>p.remove());
+  ['lblL','lblM','lblR'].forEach(id=>{document.getElementById(id).textContent='—'});
+}
+
+function glow(id,type='lit'){ document.getElementById(id).classList.add(type) }
+
+function setLbl(id,txt){ if(txt) document.getElementById(id).textContent=txt }
+
+function pkt(cls){
+  const t=document.getElementById('trk');
+  const p=document.createElement('div');
+  p.className='pkt '+cls;
+  t.appendChild(p);
+  setTimeout(()=>p.remove(),950);
+}
+
+// ─── RENDER ────────────────────────────────────────────────────────────────────
+
+function render(){
+  const sce=SCENARIOS[S.s];
+  const ph=sce.phases[S.p];
+  const tot=sce.phases.length;
+  const c=sce.color;
+
+  setAC(c);
+  clearAll();
+
+  setTimeout(()=>{
+    const a=ph.anim;
+    const type=ph.win?'win':ph.err?'err':'lit';
+
+    if(a==='glow-left'){  glow('aL',type); setLbl('lblL',ph.lL) }
+    if(a==='glow-middle'){glow('aM',type); setLbl('lblM',ph.lM) }
+    if(a==='glow-right'){ glow('aR',type); setLbl('lblR',ph.lR) }
+
+    if(a==='packet-right'){
+      pkt('phlr');
+      setTimeout(()=>{ glow('aM',type); setLbl('lblM',ph.lM) },520);
+    }
+    if(a==='packet-left'){
+      pkt('phrl');
+      setTimeout(()=>{
+        if(ph.lM){glow('aM',type);setLbl('lblM',ph.lM)}
+        if(ph.lL){glow('aL',type);setLbl('lblL',ph.lL)}
+      },520);
+    }
+  },80);
+
+  // Visual panel
+  const vsEl=document.getElementById('vs');
+  vsEl.innerHTML = VIS[ph.vis] ? VIS[ph.vis](S.sandbox) : '';
+
+  // Text
+  document.getElementById('phn').textContent=`Phase ${S.p+1} / ${tot}`;
+  document.getElementById('phn').style.color=c;
+  document.getElementById('pht').textContent=ph.title;
+  document.getElementById('phb').textContent=ph.body;
+
+  // Progress
+  document.getElementById('pb').style.width=((S.p+1)/tot*100)+'%';
+  document.getElementById('pb').style.background=c;
+
+  // Dots
+  const dr=document.getElementById('dts');
+  dr.innerHTML='';
+  for(let i=0;i<tot;i++){
+    const d=document.createElement('div');
+    d.className='dot';
+    if(i<S.p){d.style.background=c;d.style.borderColor=c}
+    if(i===S.p){d.style.borderColor=c;d.style.boxShadow=`0 0 6px ${c}`;d.style.background=c+'44'}
+    d.addEventListener('click',()=>{S.p=i;render()});
+    dr.appendChild(d);
+  }
+
+  // Play btn
+  const bp=document.getElementById('bP');
+  bp.textContent=S.playing?'⏸ Pause':'▶ Play';
+  bp.style.color=c; bp.style.borderColor=c+'44'; bp.style.background=c+'12';
+
+  // Fade panel
+  const ep=document.getElementById('ep');
+  ep.classList.remove('fin'); void ep.offsetWidth; ep.classList.add('fin');
+}
+
+// ─── PLAYBACK ──────────────────────────────────────────────────────────────────
+
+function sched(){
+  clearTimeout(S.timer);
+  if(!S.playing) return;
+  S.timer=setTimeout(()=>{
+    const tot=SCENARIOS[S.s].phases.length;
+    if(S.p<tot-1){S.p++;render();sched()}
+    else{S.playing=false;render()}
+  }, 3000/S.speed);
+}
+
+function start(s){
+  clearTimeout(S.timer);
+  S.s=s;S.p=0;S.playing=true;
+  render();sched();
+  document.querySelectorAll('.sbtn').forEach(b=>b.classList.toggle('active',b.dataset.s===s));
+}
+
+// ─── CONTROLS ──────────────────────────────────────────────────────────────────
+
+document.querySelectorAll('.sbtn').forEach(b=>b.addEventListener('click',()=>start(b.dataset.s)));
+document.getElementById('bR').addEventListener('click',()=>start(S.s));
+document.getElementById('bB').addEventListener('click',()=>{
+  clearTimeout(S.timer);
+  if(S.p>0){S.p--;render()}
+  if(S.playing) sched();
+});
+document.getElementById('bF').addEventListener('click',()=>{
+  clearTimeout(S.timer);
+  const tot=SCENARIOS[S.s].phases.length;
+  if(S.p<tot-1){S.p++;render()}
+  if(S.playing) sched();
+});
+document.getElementById('bP').addEventListener('click',()=>{
+  S.playing=!S.playing;
+  render();
+  if(S.playing) sched(); else clearTimeout(S.timer);
+});
+document.querySelectorAll('.spdb').forEach(b=>{
+  b.addEventListener('click',()=>{
+    S.speed=parseFloat(b.dataset.v);
+    document.querySelectorAll('.spdb').forEach(x=>x.classList.toggle('on',x===b));
+    if(S.playing){clearTimeout(S.timer);sched()}
+  });
+});
+
+// ─── SANDBOX ───────────────────────────────────────────────────────────────────
+
+document.getElementById('sbt').addEventListener('click',()=>{
+  S.sandbox=!S.sandbox;
+  document.getElementById('sbt').classList.toggle('on',S.sandbox);
+  document.getElementById('sbbanner').classList.toggle('show',S.sandbox);
+  document.body.classList.toggle('sbx',S.sandbox);
+  const ph=SCENARIOS[S.s].phases[S.p];
+  document.getElementById('vs').innerHTML = VIS[ph.vis] ? VIS[ph.vis](S.sandbox) : '';
+});
+
+// ─── INIT ──────────────────────────────────────────────────────────────────────
+
+start('checkout');
+</script>
+</body>
+</html>
