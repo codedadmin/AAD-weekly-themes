@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UI Components – The Concept of Reusability</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧩</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #06070F;
+    --surface: #0E1020;
+    --surface2: #161829;
+    --surface3: #1E2040;
+    --border: rgba(255,255,255,0.07);
+    --text: #E8EAF6;
+    --muted: #6B7280;
+    --dim: #9CA3AF;
+    --active: #4ECDC4;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background:var(--bg); color:var(--text);
+    font-family:'Syne',sans-serif; min-height:100vh;
+  }
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,0.01) 2px,rgba(255,255,255,0.01) 4px);
+  }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 24px; position:relative; z-index:1; }
+
+  /* ── HEADER ── */
+  header { padding:28px 0 22px; border-bottom:1px solid var(--border); margin-bottom:36px; }
+  .hrow { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  h1 {
+    font-size:clamp(22px,3.2vw,30px); font-weight:800; letter-spacing:-0.5px;
+    background:linear-gradient(135deg,#fff 40%,var(--active));
+    -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  }
+  .tg { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+
+  /* ── INTRO SECTION ── */
+  .intro { margin-bottom:44px; }
+  .intro-lead {
+    font-size:clamp(15px,2vw,17px); line-height:1.85; color:var(--dim);
+    max-width:700px; margin-bottom:28px;
+  }
+  .intro-lead strong { color:#fff; }
+
+  .concept-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; }
+  .cc {
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:12px; padding:20px 18px; position:relative; overflow:hidden;
+    transition:border-color .2s, transform .2s;
+  }
+  .cc:hover { border-color:var(--cc-color,var(--active)); transform:translateY(-2px); }
+  .cc::before {
+    content:''; position:absolute; top:0; left:0; right:0; height:2px;
+    background:var(--cc-color,var(--active)); opacity:0.6;
+  }
+  .cc-icon { font-size:28px; margin-bottom:10px; }
+  .cc-title { font-size:14px; font-weight:700; margin-bottom:6px; }
+  .cc-text { font-size:12px; color:var(--muted); line-height:1.7; }
+
+  /* ── DIVIDER ── */
+  .divider { display:flex; align-items:center; gap:14px; margin:0 0 28px; }
+  .divider::before,.divider::after { content:''; flex:1; height:1px; background:var(--border); }
+  .divider span { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; white-space:nowrap; }
+
+  /* ── PLAYGROUND ── */
+  .pg-head { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:22px; flex-wrap:wrap; gap:12px; }
+  .pg-title { font-size:20px; font-weight:800; }
+  .pg-sub { font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); margin-top:5px; line-height:1.6; }
+
+  /* COMPONENT LIBRARY */
+  .lib-label { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; color:var(--muted); text-transform:uppercase; margin-bottom:10px; }
+  .comp-lib { display:flex; flex-wrap:wrap; gap:9px; margin-bottom:28px; }
+  .cpill {
+    display:flex; align-items:center; gap:9px;
+    padding:11px 18px; border-radius:10px;
+    border:1.5px dashed var(--border);
+    background:var(--surface); cursor:pointer;
+    font-size:13px; font-weight:700;
+    transition:all .2s; user-select:none; position:relative;
+  }
+  .cpill:hover {
+    border-style:solid; border-color:var(--active);
+    background:rgba(78,205,196,.04);
+    transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,.5);
+  }
+  .cpill:active { transform:translateY(0); }
+  .cicon { font-size:20px; }
+  .ccnt {
+    font-family:'DM Mono',monospace; font-size:10px;
+    color:var(--active); background:rgba(78,205,196,.1);
+    border:1px solid rgba(78,205,196,.2);
+    padding:1px 7px; border-radius:10px; min-width:22px; text-align:center; transition:all .2s;
+  }
+  .cpill.used { border-style:solid; border-color:rgba(78,205,196,.3); }
+  .cpill.used .ccnt { background:rgba(78,205,196,.2); box-shadow:0 0 8px rgba(78,205,196,.25); }
+
+  /* MAIN COLUMNS */
+  .pg-cols { display:grid; grid-template-columns:1fr 300px; gap:18px; }
+  @media(max-width:720px){ .pg-cols{grid-template-columns:1fr;} }
+
+  /* PAGE PREVIEW */
+  .page-preview { background:var(--bg); border:1px solid var(--border); border-radius:14px; overflow:hidden; }
+  .chrome { background:var(--surface2); border-bottom:1px solid var(--border); padding:9px 14px; display:flex; align-items:center; gap:7px; }
+  .cdot { width:8px;height:8px;border-radius:50%; }
+  .curl { flex:1; background:var(--surface3); border-radius:4px; padding:3px 10px; font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); margin:0 8px; }
+  .canvas { padding:10px; min-height:420px; display:flex; flex-direction:column; gap:8px; position:relative; }
+
+  .empty-hint {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:12px;
+    color:var(--muted); pointer-events:none; transition:opacity .3s;
+  }
+  .eh-icon { font-size:48px; opacity:.2; }
+  .eh-arrow { font-size:24px; animation:bounce .9s ease-in-out infinite; }
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+  .eh-text { font-family:'DM Mono',monospace; font-size:11px; letter-spacing:1px; }
+
+  /* Placed components */
+  .placed { position:relative; border-radius:9px; overflow:hidden; border:1px solid var(--border); background:var(--surface2); animation:pop-in .32s cubic-bezier(.34,1.56,.64,1) forwards; }
+  @keyframes pop-in{from{opacity:0;transform:scale(.88) translateY(-8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .placed:hover .rm-btn { opacity:1; }
+  .rm-btn { position:absolute; top:8px; right:8px; z-index:20; width:24px; height:24px; border-radius:50%; background:rgba(255,80,80,.15); border:1px solid rgba(255,80,80,.3); color:#ff6464; font-size:15px; cursor:pointer; display:flex; align-items:center; justify-content:center; opacity:0; transition:opacity .15s; }
+  .rm-btn:hover { background:rgba(255,80,80,.3); }
+
+  /* COMPONENT VISUALS */
+  .v-navbar { background:linear-gradient(135deg,#1a1f3a,#0d1026); padding:13px 18px; display:flex; align-items:center; justify-content:space-between; }
+  .v-navbar .nb { font-size:15px; font-weight:800; color:#4ECDC4; }
+  .v-navbar .nl { display:flex; gap:16px; }
+  .v-navbar .nl span { font-size:11px; color:var(--dim); cursor:pointer; transition:color .2s; }
+  .v-navbar .nl span:hover { color:#fff; }
+
+  .v-hero { padding:28px 20px; text-align:center; background:linear-gradient(135deg,rgba(78,205,196,.05),rgba(167,139,250,.05)); }
+  .v-hero .eyebrow { font-family:'DM Mono',monospace; font-size:10px; letter-spacing:2px; color:#4ECDC4; margin-bottom:8px; text-transform:uppercase; }
+  .v-hero .ht { font-size:20px; font-weight:800; margin-bottom:7px; }
+  .v-hero .hs { font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .v-hero .hb { display:flex; gap:9px; justify-content:center; flex-wrap:wrap; }
+  .vbp { padding:9px 20px; border-radius:7px; background:#4ECDC4; color:#000; font-size:12px; font-weight:800; border:none; cursor:pointer; font-family:'Syne',sans-serif; transition:filter .2s; }
+  .vbp:hover { filter:brightness(1.1); }
+  .vbs { padding:9px 20px; border-radius:7px; background:transparent; color:var(--text); font-size:12px; border:1px solid var(--border); cursor:pointer; font-family:'Syne',sans-serif; }
+
+  .v-card-w { margin:6px; border-radius:9px; overflow:hidden; }
+  .vci { height:75px; background:linear-gradient(135deg,#1e3a5f,#2d1b69); display:flex; align-items:center; justify-content:center; font-size:30px; }
+  .vcb { padding:11px 13px; }
+  .vct { font-size:13px; font-weight:700; margin-bottom:5px; }
+  .vcd { font-size:11px; color:var(--muted); line-height:1.5; }
+  .vcf { padding:8px 13px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; }
+
+  .v-buttons { padding:11px 15px; display:flex; gap:9px; align-items:center; flex-wrap:wrap; }
+  .vbl { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; width:100%; }
+
+  .v-input-w { padding:11px 15px; }
+  .vil { font-size:10px; color:var(--muted); margin-bottom:6px; font-family:'DM Mono',monospace; text-transform:uppercase; letter-spacing:1px; }
+  .vif { width:100%; padding:9px 13px; border-radius:7px; background:var(--surface3); border:1px solid var(--border); color:var(--text); font-size:12px; outline:none; font-family:'Syne',sans-serif; transition:border-color .2s; }
+  .vif:focus { border-color:#4ECDC4; }
+
+  .v-badges-w { padding:10px 15px; display:flex; gap:7px; flex-wrap:wrap; align-items:center; }
+  .vbdl { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; width:100%; }
+  .badge { padding:4px 11px; border-radius:20px; font-size:11px; font-weight:600; }
+  .bg-g { background:rgba(74,222,128,.12); color:#4ade80; border:1px solid rgba(74,222,128,.2); }
+  .bg-y { background:rgba(251,191,36,.12); color:#fbbf24; border:1px solid rgba(251,191,36,.2); }
+  .bg-r { background:rgba(248,113,113,.12); color:#f87171; border:1px solid rgba(248,113,113,.2); }
+  .bg-b { background:rgba(96,165,250,.12); color:#60a5fa; border:1px solid rgba(96,165,250,.2); }
+
+  .v-alert-w { margin:8px; border-radius:9px; padding:11px 15px; display:flex; gap:10px; align-items:flex-start; background:rgba(96,165,250,.08); border:1px solid rgba(96,165,250,.2); color:#93c5fd; }
+  .vai { font-size:15px; }
+  .vatt { font-weight:700; margin-bottom:3px; font-size:12px; }
+  .vat { font-size:12px; line-height:1.55; }
+
+  .v-footer-w { background:var(--surface3); padding:13px 18px; border-top:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; }
+  .vff { font-size:12px; font-weight:800; color:#4ECDC4; }
+  .vfl { display:flex; gap:14px; }
+  .vfl span { font-size:10px; color:var(--muted); cursor:pointer; }
+
+  /* ── STATS PANEL ── */
+  .stats-panel { background:var(--bg); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+  .sp-head { background:var(--surface2); border-bottom:1px solid var(--border); padding:11px 15px; display:flex; align-items:center; gap:7px; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); }
+  .sp-dot { width:8px;height:8px;border-radius:50%; }
+  .sp-body { padding:14px; flex:1; overflow-y:auto; max-height:460px; min-height:180px; }
+
+  .usage-list { display:flex; flex-direction:column; gap:10px; }
+  .usage-empty { color:var(--muted); font-family:'DM Mono',monospace; font-size:11px; text-align:center; padding:36px 0; line-height:1.9; }
+
+  .usage-item { display:flex; align-items:center; gap:10px; background:var(--surface2); border:1px solid var(--border); border-radius:9px; padding:10px 13px; animation:ui-in .22s ease forwards; }
+  @keyframes ui-in{from{opacity:0;transform:translateX(6px)}to{opacity:1;transform:translateX(0)}}
+  .ui-icon { font-size:20px; }
+  .ui-info { flex:1; }
+  .ui-name { font-size:12px; font-weight:700; display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .ui-count { font-family:'DM Mono',monospace; font-size:10px; color:var(--muted); margin-top:3px; }
+  .ui-bar-wrap { width:100%; height:4px; background:var(--surface3); border-radius:4px; margin-top:6px; }
+  .ui-bar { height:100%; border-radius:4px; background:var(--active); transition:width .4s ease; }
+  .reuse-tag { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:1px; color:#fbbf24; background:rgba(251,191,36,.1); border:1px solid rgba(251,191,36,.2); padding:2px 7px; border-radius:4px; white-space:nowrap; }
+
+  .sp-stats { border-top:1px solid var(--border); background:var(--surface2); padding:12px 15px; display:flex; gap:18px; }
+  .stat { display:flex; flex-direction:column; }
+  .sv { font-family:'DM Mono',monospace; font-size:20px; font-weight:500; color:var(--active); }
+  .sk { font-family:'DM Mono',monospace; font-size:9px; color:var(--muted); letter-spacing:1px; margin-top:1px; }
+
+  /* CLEAR BTN */
+  .cbtn {
+    display:flex; align-items:center; gap:7px;
+    font-family:'DM Mono',monospace; font-size:11px; letter-spacing:1px; text-transform:uppercase;
+    cursor:pointer; padding:8px 15px; border-radius:7px;
+    border:1px solid var(--border); background:var(--surface2); color:var(--dim); transition:all .2s;
+  }
+  .cbtn:hover { background:var(--surface3); color:var(--text); }
+  .cbtn svg { width:13px;height:13px; }
+
+  /* ── FOOTER ── */
+  footer { border-top:1px solid var(--border); padding:20px 0; text-align:center; font-family:'DM Mono',monospace; font-size:11px; color:var(--muted); margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header>
+    <div class="hrow">
+      <div class="tg">
+        <h1>UI Components &amp; Reusability</h1>
+      </div>
+    </div>
+  </header>
+
+  <!-- INTRO -->
+  <div class="intro">
+    <p class="intro-lead">
+      A <strong>component</strong> is a self-contained, reusable building block for your website or app.
+      Instead of rebuilding the same button, card, or navbar from scratch every time — you create it <strong>once</strong> and reuse it <strong>everywhere</strong>.
+      Think of components like <strong>LEGO bricks</strong>: each brick has a defined shape, and you can combine them in any order to build anything you want.
+    </p>
+
+    <div class="concept-cards">
+      <div class="cc" style="--cc-color:#4ECDC4">
+        <div class="cc-icon">🧩</div>
+        <div class="cc-title">Built Once</div>
+        <div class="cc-text">You define a component one time — its look, its behavior, its layout. That definition becomes the blueprint.</div>
+      </div>
+      <div class="cc" style="--cc-color:#FF6B6B">
+        <div class="cc-icon">♻️</div>
+        <div class="cc-title">Reused Everywhere</div>
+        <div class="cc-text">The same Button component can appear 50 times across your app. One change to the blueprint updates all 50 at once.</div>
+      </div>
+      <div class="cc" style="--cc-color:#FFD93D">
+        <div class="cc-icon">🔧</div>
+        <div class="cc-title">Customizable</div>
+        <div class="cc-text">Each use of a component can have its own content — a different label, color, or image — while keeping the same structure.</div>
+      </div>
+      <div class="cc" style="--cc-color:#A78BFA">
+        <div class="cc-icon">📦</div>
+        <div class="cc-title">Composable</div>
+        <div class="cc-text">Components can live inside other components. A Card can contain an Image, a Badge, and a Button — all components themselves.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYGROUND DIVIDER -->
+  <div class="divider"><span>🧩 Try It Yourself — Build a Page</span></div>
+
+  <!-- PLAYGROUND -->
+  <div style="margin-bottom:48px">
+    <div class="pg-head">
+      <div>
+        <div class="pg-title">Add Components to Your Page</div>
+        <div class="pg-sub">Click a component to place it · Hover a placed component and click × to remove it</div>
+      </div>
+      <button class="cbtn" onclick="clearPg()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+        Clear All
+      </button>
+    </div>
+
+    <div class="lib-label">Component Library</div>
+    <div class="comp-lib" id="compLib"></div>
+
+    <div class="pg-cols">
+      <!-- PAGE PREVIEW -->
+      <div class="page-preview">
+        <div class="chrome">
+          <div class="cdot" style="background:#ff5f57"></div>
+          <div class="cdot" style="background:#febc2e"></div>
+          <div class="cdot" style="background:#28c840"></div>
+          <div class="curl">mywebsite.com</div>
+        </div>
+        <div class="canvas" id="canvas">
+          <div class="empty-hint" id="ehint">
+            <div class="eh-icon">🏗️</div>
+            <div class="eh-arrow">↑</div>
+            <div class="eh-text">Pick a component above</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATS PANEL -->
+      <div class="stats-panel">
+        <div class="sp-head">
+          <div class="sp-dot" style="background:#ff5f57"></div>
+          <div class="sp-dot" style="background:#febc2e"></div>
+          <div class="sp-dot" style="background:#28c840"></div>
+          <span>What's on your page</span>
+        </div>
+        <div class="sp-body">
+          <div class="usage-list" id="usageList">
+            <div class="usage-empty">No components yet.<br>Start building!</div>
+          </div>
+        </div>
+        <div class="sp-stats">
+          <div class="stat"><div class="sv" id="st1">0</div><div class="sk">TOTAL</div></div>
+          <div class="stat"><div class="sv" id="st2">0</div><div class="sk">TYPES</div></div>
+          <div class="stat"><div class="sv" id="st3">0</div><div class="sk">REUSED</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>AI App Builder — UI Components &amp; Reusability</footer>
+</div>
+
+<script>
+const COMPS = [
+  { id:'navbar',  name:'Navbar',   icon:'🧭' },
+  { id:'hero',    name:'Hero',     icon:'🌟' },
+  { id:'card',    name:'Card',     icon:'🃏' },
+  { id:'button',  name:'Buttons',  icon:'🔘' },
+  { id:'input',   name:'Input',    icon:'✏️'  },
+  { id:'badges',  name:'Badges',   icon:'🏷️' },
+  { id:'alert',   name:'Alert',    icon:'📢' },
+  { id:'footer',  name:'Footer',   icon:'📋' },
+];
+
+let placed = [], ictr = 0, counts = {};
+COMPS.forEach(c => counts[c.id] = 0);
+
+// Build library pills
+const lib = document.getElementById('compLib');
+COMPS.forEach(c => {
+  const p = document.createElement('div');
+  p.className = 'cpill'; p.id = 'pill-' + c.id;
+  p.innerHTML = `<span class="cicon">${c.icon}</span>${c.name}<span class="ccnt" id="cnt-${c.id}">0</span>`;
+  p.onclick = () => addComp(c.id);
+  lib.appendChild(p);
+});
+
+function addComp(id) {
+  counts[id]++;
+  ictr++;
+  const comp = COMPS.find(c => c.id === id);
+  placed.push({ iid: 'i' + ictr, id, name: comp.name, icon: comp.icon });
+  document.getElementById('cnt-' + id).textContent = counts[id];
+  document.getElementById('pill-' + id).classList.add('used');
+  renderCanvas();
+  renderUsage();
+  renderStats();
+}
+
+function removeComp(iid) {
+  const idx = placed.findIndex(p => p.iid === iid);
+  if (idx === -1) return;
+  const { id } = placed[idx];
+  counts[id]--;
+  if (counts[id] === 0) document.getElementById('pill-' + id).classList.remove('used');
+  document.getElementById('cnt-' + id).textContent = counts[id];
+  const el = document.getElementById(iid);
+  if (el) { el.style.opacity = '0'; el.style.transform = 'scale(.86)'; el.style.transition = 'all .2s'; }
+  placed.splice(idx, 1);
+  setTimeout(() => { renderCanvas(); renderUsage(); renderStats(); }, 220);
+}
+
+function clearPg() {
+  COMPS.forEach(c => {
+    counts[c.id] = 0;
+    document.getElementById('cnt-' + c.id).textContent = '0';
+    document.getElementById('pill-' + c.id).classList.remove('used');
+  });
+  placed = []; ictr = 0;
+  renderCanvas(); renderUsage(); renderStats();
+}
+
+function renderCanvas() {
+  const cv = document.getElementById('canvas');
+  const hint = document.getElementById('ehint');
+  cv.querySelectorAll('.placed').forEach(e => e.remove());
+  hint.style.opacity = placed.length ? '0' : '1';
+  placed.forEach(inst => {
+    const el = document.createElement('div');
+    el.className = 'placed'; el.id = inst.iid;
+    el.innerHTML = buildCompHtml(inst.id) + `<div class="rm-btn" onclick="removeComp('${inst.iid}')">×</div>`;
+    cv.appendChild(el);
+  });
+}
+
+function buildCompHtml(id) {
+  switch (id) {
+    case 'navbar':
+      return `<div class="v-navbar">
+        <div class="nb">⚡ MyApp</div>
+        <div class="nl"><span>Home</span><span>About</span><span>Pricing</span><span>Login</span></div>
+      </div>`;
+    case 'hero':
+      return `<div class="v-hero">
+        <div class="eyebrow">Welcome to MyApp</div>
+        <div class="ht">Build Amazing Things</div>
+        <div class="hs">The fastest way to launch your next project</div>
+        <div class="hb"><button class="vbp">Get Started →</button><button class="vbs">Learn More</button></div>
+      </div>`;
+    case 'card':
+      return `<div class="v-card-w">
+        <div class="vci">🏠</div>
+        <div class="vcb"><div class="vct">Component Card</div><div class="vcd">A reusable card component. Use it anywhere in your app with different content each time.</div></div>
+        <div class="vcf"><button class="vbp" style="font-size:10px;padding:6px 14px">View →</button></div>
+      </div>`;
+    case 'button':
+      return `<div class="v-buttons">
+        <div class="vbl">Buttons</div>
+        <button class="vbp">Primary Action</button>
+        <button class="vbs">Secondary</button>
+      </div>`;
+    case 'input':
+      return `<div class="v-input-w">
+        <div class="vil">Email Address</div>
+        <input class="vif" type="text" placeholder="hello@example.com" />
+      </div>`;
+    case 'badges':
+      return `<div class="v-badges-w">
+        <div class="vbdl">Status Badges</div>
+        <span class="badge bg-g">Active</span>
+        <span class="badge bg-y">Pending</span>
+        <span class="badge bg-r">Error</span>
+        <span class="badge bg-b">Info</span>
+      </div>`;
+    case 'alert':
+      return `<div class="v-alert-w">
+        <div class="vai">ℹ️</div>
+        <div class="vat"><div class="vatt">Heads up!</div>This is a reusable alert component you can place anywhere.</div>
+      </div>`;
+    case 'footer':
+      return `<div class="v-footer-w">
+        <div class="vff">⚡ MyApp</div>
+        <div class="vfl"><span>Privacy</span><span>Terms</span><span>Contact</span></div>
+        <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted)">© 2025</div>
+      </div>`;
+  }
+}
+
+function renderUsage() {
+  const ul = document.getElementById('usageList');
+  const active = COMPS.filter(c => counts[c.id] > 0);
+  if (!active.length) {
+    ul.innerHTML = '<div class="usage-empty">No components yet.<br>Start building!</div>';
+    return;
+  }
+  const max = Math.max(...active.map(c => counts[c.id]));
+  ul.innerHTML = active.map(c => `
+    <div class="usage-item">
+      <div class="ui-icon">${c.icon}</div>
+      <div class="ui-info">
+        <div class="ui-name">
+          ${c.name}
+          ${counts[c.id] > 1 ? `<span class="reuse-tag">REUSED ×${counts[c.id]}</span>` : ''}
+        </div>
+        <div class="ui-count">${counts[c.id]} instance${counts[c.id] > 1 ? 's' : ''} on page</div>
+        <div class="ui-bar-wrap"><div class="ui-bar" style="width:${(counts[c.id] / max * 100)}%"></div></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderStats() {
+  const total = placed.length;
+  const types = COMPS.filter(c => counts[c.id] > 0).length;
+  const reused = COMPS.filter(c => counts[c.id] > 1).reduce((s, c) => s + counts[c.id], 0);
+  document.getElementById('st1').textContent = total;
+  document.getElementById('st2').textContent = types;
+  document.getElementById('st3').textContent = reused;
+}
+</script>
+</body>
+</html>

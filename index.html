@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Interactive Web Dev Explainers · Weeks 1–5</title>
+  <title>Interactive Web Dev Explainers</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
   <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
@@ -394,12 +394,12 @@
       <div class="header-main">
         <span class="series-badge">
           <span class="series-dot"></span>
-          WEEK 1–5 · INTERACTIVE EXPLAINERS
+          INTERACTIVE WEB DEV EXPLAINERS
         </span>
         <div>
           <h1><span>How the Web Thinks</span> — from AI to Payments</h1>
           <p class="subtitle">
-            A five-part, fully interactive series that visually explains how modern web apps
+            A set of fully interactive, visual explainers that show how modern web apps
             talk to AI models, APIs, databases, auth systems, and payment gateways — step by step.
           </p>
         </div>
@@ -413,28 +413,28 @@
     <section class="intro-strip">
       <div class="intro-chip">
         <span class="intro-indicator" style="background: var(--blue); box-shadow: 0 0 6px var(--blue);"></span>
-        Week 1: AI · Tokens · Probabilities
+        AI Foundations · Tokens & Probabilities
       </div>
       <div class="intro-chip">
         <span class="intro-indicator" style="background: var(--mint); box-shadow: 0 0 6px var(--mint);"></span>
-        Week 2–3: APIs & Databases in Motion
+        APIs & Databases in Motion
       </div>
       <div class="intro-chip">
         <span class="intro-indicator" style="background: var(--purple); box-shadow: 0 0 6px var(--purple);"></span>
-        Week 4: Auth · JWTs · OAuth
+        Auth · JWTs · OAuth
       </div>
       <div class="intro-chip">
         <span class="intro-indicator" style="background: var(--amber); box-shadow: 0 0 6px var(--amber);"></span>
-        Week 5: Realistic Payment Flows
+        Realistic Payment Flows
       </div>
     </section>
 
     <section class="week-grid" aria-label="Week demos">
-      <!-- Week 1 -->
+      <!-- AI explainer -->
       <article class="week-card" data-href="Week1-AI/index.html">
         <div class="week-header">
           <div>
-            <div class="week-topic">Week 1 · AI Foundations</div>
+            <div class="week-topic">AI Foundations</div>
             <div class="week-title">How Does AI Actually Work?</div>
           </div>
           <div class="week-emoji">🤖</div>
@@ -484,20 +484,96 @@
         </div>
         <div class="week-footer">
           <a class="week-link" href="Week1-AI/index.html">
-            Open Week 1
+            Open AI Explainer
             <span>↗</span>
           </a>
           <div class="week-meta">Beginner · AI mental model</div>
         </div>
       </article>
 
-      <!-- Week 2 -->
+      <!-- Components playground -->
+      <article class="week-card" data-href="Week1-AI/components.html" style="background:
+        radial-gradient(circle at top left, rgba(78,205,196,0.18), transparent 55%),
+        var(--surface);">
+        <div class="week-header">
+          <div>
+            <div class="week-topic">UI Components</div>
+            <div class="week-title">Components &amp; Reusability Playground</div>
+          </div>
+          <div class="week-emoji">🧩</div>
+        </div>
+        <p class="week-body">
+          Drag‑and‑drop style builder that lets you place navbars, heroes, cards,
+          and more to feel what “build once, reuse everywhere” really means.
+        </p>
+        <div class="week-tags">
+          <span class="week-tag">Reusability</span>
+          <span class="week-tag">Design System</span>
+          <span class="week-tag">Interactive Builder</span>
+        </div>
+        <div class="week-preview">
+          <div class="preview-bar">
+            <div class="preview-dots">
+              <span class="preview-dot" style="background:#22c55e;"></span>
+              <span class="preview-dot" style="background:#f97316;"></span>
+            </div>
+            <span class="preview-pill preview-pill-text">Navbar · Hero · Card · Footer</span>
+          </div>
+          <div class="preview-mini-stage">
+            <div>
+              <div style="border-radius:9px;overflow:hidden;border:1px solid rgba(148,163,184,0.45);">
+                <div style="padding:6px 10px;background:linear-gradient(90deg,#1f2937,#020617);display:flex;align-items:center;justify-content:space-between;">
+                  <span style="font-size:11px;font-weight:700;color:#4ECDC4;">MyApp</span>
+                  <span style="display:flex;gap:8px;font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);">
+                    <span>Home</span><span>Pricing</span><span>Login</span>
+                  </span>
+                </div>
+                <div style="padding:10px 11px;background:radial-gradient(circle at top,rgba(78,205,196,0.12),rgba(15,23,42,1));">
+                  <div style="font-family:'DM Mono',monospace;font-size:9px;color:#4ECDC4;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:4px;">
+                    Hero component
+                  </div>
+                  <div style="font-size:12px;font-weight:700;margin-bottom:4px;">
+                    Build pages from LEGO‑like blocks
+                  </div>
+                  <div style="display:flex;gap:6px;margin-top:4px;">
+                    <div style="flex:1;height:8px;border-radius:999px;background:#4ECDC4;"></div>
+                    <div style="flex:1;height:8px;border-radius:999px;background:rgba(148,163,184,0.4);"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;justify-content:space-between;">
+              <div style="font-family:'DM Mono',monospace;font-size:9px;color:var(--text-dim);display:flex;align-items:center;gap:6px;">
+                <span class="preview-pulse-dot"></span>
+                <span>Components placed</span>
+              </div>
+              <div style="display:flex;gap:4px;">
+                <span style="padding:2px 6px;border-radius:999px;font-family:'DM Mono',monospace;font-size:8px;background:rgba(78,205,196,0.12);color:#4ECDC4;border:1px solid rgba(78,205,196,0.5);">
+                  Navbar
+                </span>
+                <span style="padding:2px 6px;border-radius:999px;font-family:'DM Mono',monospace;font-size:8px;background:rgba(167,139,250,0.12);color:#a78bfa;border:1px solid rgba(167,139,250,0.5);">
+                  Card
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="week-footer">
+          <a class="week-link" href="Week1-AI/components.html">
+            Open Components
+            <span>↗</span>
+          </a>
+          <div class="week-meta">Beginner · UI building blocks</div>
+        </div>
+      </article>
+
+      <!-- APIs explainer -->
       <article class="week-card" data-href="Week2-API/index.html" style="background:
         radial-gradient(circle at top left, rgba(54, 217, 160, 0.18), transparent 55%),
         var(--surface);">
         <div class="week-header">
           <div>
-            <div class="week-topic">Week 2 · APIs</div>
+            <div class="week-topic">APIs</div>
             <div class="week-title">How APIs Work</div>
           </div>
           <div class="week-emoji">🔄</div>
@@ -548,20 +624,20 @@
         </div>
         <div class="week-footer">
           <a class="week-link" href="Week2-API/index.html">
-            Open Week 2
+            Open APIs Explainer
             <span>↗</span>
           </a>
           <div class="week-meta">Beginner–Intermediate · APIs</div>
         </div>
       </article>
 
-      <!-- Week 3 -->
+      <!-- Databases explainer -->
       <article class="week-card" data-href="Week3-Data/index.html" style="background:
         radial-gradient(circle at top left, rgba(167, 139, 250, 0.16), transparent 55%),
         var(--surface);">
         <div class="week-header">
           <div>
-            <div class="week-topic">Week 3 · Data & SQL</div>
+            <div class="week-topic">Data &amp; SQL</div>
             <div class="week-title">How Databases Work</div>
           </div>
           <div class="week-emoji">💾</div>
@@ -621,20 +697,20 @@
         </div>
         <div class="week-footer">
           <a class="week-link" href="Week3-Data/index.html">
-            Open Week 3
+            Open Databases Explainer
             <span>↗</span>
           </a>
           <div class="week-meta">Intermediate · Databases</div>
         </div>
       </article>
 
-      <!-- Week 4 -->
+      <!-- Auth explainer -->
       <article class="week-card" data-href="Week4-Auth/index.html" style="background:
         radial-gradient(circle at top left, rgba(167, 139, 250, 0.18), transparent 55%),
         var(--surface);">
         <div class="week-header">
           <div>
-            <div class="week-topic">Week 4 · Auth</div>
+            <div class="week-topic">Auth</div>
             <div class="week-title">How Auth Works</div>
           </div>
           <div class="week-emoji">🔐</div>
@@ -695,20 +771,20 @@
         </div>
         <div class="week-footer">
           <a class="week-link" href="Week4-Auth/index.html">
-            Open Week 4
+            Open Auth Explainer
             <span>↗</span>
           </a>
           <div class="week-meta">Intermediate · Auth &amp; Security</div>
         </div>
       </article>
 
-      <!-- Week 5 -->
+      <!-- Payments explainer -->
       <article class="week-card" data-href="Week5-Payment/index.html" style="background:
         radial-gradient(circle at top left, rgba(245, 158, 11, 0.14), transparent 55%),
         var(--surface);">
         <div class="week-header">
           <div>
-            <div class="week-topic">Week 5 · Payments</div>
+            <div class="week-topic">Payments</div>
             <div class="week-title">Money in Motion — How Payments Work</div>
           </div>
           <div class="week-emoji">💳</div>
@@ -772,7 +848,7 @@
         </div>
         <div class="week-footer">
           <a class="week-link" href="Week5-Payment/index.html">
-            Open Week 5
+            Open Payments Explainer
             <span>↗</span>
           </a>
           <div class="week-meta">Intermediate · Payments</div>
